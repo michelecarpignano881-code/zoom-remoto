@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2350A8">
+<title>Zoom remoto · Carpi Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Carpi Lab · Zoom remoto — palette e caratteri dalla visual identity Carpi Lab */
+:root{
+  --blu:#2350A8; --bianco:#fff; --azzurro:#8FB0E8; --carta:#F4F1E8; --grafite:#1B1F2A; --rosso:#D2412F; --grigio:#5A6070;
+  --sans:'B612',system-ui,sans-serif; --mono:'B612 Mono',ui-monospace,monospace;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--grafite);color:var(--bianco);font:16px/1.5 var(--sans);overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,select:focus-visible{outline:2px solid var(--azzurro);outline-offset:2px}
+[hidden]{display:none!important}
+.view{position:fixed;inset:0;overflow:hidden}
+.mono{font-family:var(--mono)}
+.titolo{font-weight:700;font-style:italic;text-transform:uppercase;line-height:1.02;margin:0}
+.grid-blu{background-color:var(--blu);background-image:linear-gradient(rgba(255,255,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.09) 1px,transparent 1px);background-size:20px 20px}
+.grid-carta{background-color:var(--carta);background-image:linear-gradient(rgba(35,80,168,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(35,80,168,.08) 1px,transparent 1px);background-size:20px 20px}
+.grid-scuro{background-color:var(--grafite);background-image:linear-gradient(rgba(143,176,232,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(143,176,232,.10) 1px,transparent 1px);background-size:20px 20px}
+
+/* chip */
+.chip{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(27,31,42,.72);font:13px/1.2 var(--mono);color:#fff;white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--azzurro);flex:none}
+.chip.err i{background:var(--rosso)}
+.chip.isrec{background:var(--rosso);font-weight:700}
+.chip.isrec i{background:#fff;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.chip.isrec i{animation:none}}
+
+/* preset */
+.presets{display:flex;gap:10px;justify-content:center}
+.preset{min-width:64px;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid rgba(255,255,255,.6);background:rgba(255,255,255,.06);font:700 16px var(--mono)}
+.preset.on{background:#fff;border-color:#fff;color:var(--blu)}
+
+/* REC */
+.rec{width:84px;height:84px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center;flex:none}
+.rec b{width:64px;height:64px;border-radius:50%;background:var(--rosso);transition:all .2s}
+.rec.on b{width:32px;height:32px;border-radius:7px}
+.rec:disabled{opacity:.4}
+
+/* ---------- HOME ---------- */
+#vHome{color:var(--grafite);overflow-y:auto;padding:calc(var(--st) + 56px) calc(var(--sr) + 28px) calc(var(--sb) + 32px) calc(var(--sl) + 28px)}
+.home{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:20px;min-height:100%}
+.home .eyebrow{font:13px var(--mono);letter-spacing:2px;color:var(--blu);margin:0}
+.home h1{font-size:46px}
+.home p.intro{color:var(--grigio);font-size:17px;line-height:1.45;margin:0}
+.scelta{display:block;text-align:left;width:100%;padding:18px 20px 20px;border:1.5px solid var(--grafite);background:#fff;color:var(--grafite)}
+.scelta.blu{background:var(--blu);color:#fff}
+.scelta small{display:block;font:12px var(--mono);letter-spacing:1.5px;color:var(--blu);margin-bottom:4px}
+.scelta.blu small{color:var(--azzurro)}
+.scelta strong{display:block;font-weight:700;font-style:italic;font-size:28px;line-height:1.15;text-transform:uppercase}
+.scelta span{display:block;font-size:15px;line-height:1.4;color:var(--grigio);margin-top:6px}
+.scelta.blu span{color:rgba(255,255,255,.88)}
+.home .nota{margin-top:auto;font:12px/1.5 var(--mono);color:var(--grigio)}
+.home .avviso{background:#fff;border:1.5px solid var(--rosso);color:var(--grafite);padding:12px 14px;font-size:14px}
+
+/* ---------- CAMERA ---------- */
+#vCam{background:var(--grafite)}
+#camStage{position:absolute;inset:0;touch-action:none}
+#camCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+#camVideo{position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.camTop{position:absolute;left:0;right:0;top:0;padding:calc(var(--st) + 12px) calc(var(--sr) + 16px) 0 calc(var(--sl) + 16px);display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+.camTop > *{pointer-events:auto}
+.minimap{position:absolute;right:calc(var(--sr) + 16px);top:calc(var(--st) + 58px);width:56px;background:rgba(27,31,42,.55);border:1px solid rgba(255,255,255,.6);pointer-events:none}
+.minimap b{position:absolute;border:1.5px solid #fff;background:rgba(255,255,255,.15)}
+.camBottom{position:absolute;left:0;right:0;bottom:0;padding:48px calc(var(--sr) + 20px) calc(var(--sb) + 20px) calc(var(--sl) + 20px);display:flex;flex-direction:column;align-items:center;gap:14px;background:linear-gradient(to bottom,rgba(27,31,42,0),rgba(27,31,42,.82) 30%,rgba(27,31,42,.95))}
+.zval{font-weight:700;font-style:italic;font-size:40px;line-height:1}
+.ruler{position:relative;width:100%;max-width:420px;height:34px;touch-action:none;cursor:ew-resize;
+  background-image:linear-gradient(90deg,rgba(255,255,255,.7) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(255,255,255,.45) 1.5px,transparent 1.5px);
+  background-size:50px 24px,10px 14px;background-repeat:repeat-x;background-position:0 100%,0 100%;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.ruler::after{content:"";position:absolute;left:50%;top:2px;bottom:0;width:3px;margin-left:-1.5px;background:#fff}
+.camRow{width:100%;max-width:420px;display:flex;justify-content:space-between;align-items:center}
+.sq{width:64px;height:64px;border:1.5px solid rgba(255,255,255,.7);background:rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.sq b{font:700 18px var(--mono)}
+.sq small{font:10px var(--mono);letter-spacing:1px;color:var(--azzurro)}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:rgba(27,31,42,.92);z-index:5}
+.overlay .box{max-width:420px;background:#fff;color:var(--grafite);border:1.5px solid var(--grafite);padding:22px}
+.overlay h2{font-size:24px;margin:0 0 8px}
+.overlay p{margin:0 0 14px;color:var(--grigio)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;font:700 15px var(--mono);letter-spacing:1.5px;text-transform:uppercase;border:1.5px solid currentColor}
+.btn.pieno{background:var(--blu);color:#fff;border-color:var(--blu)}
+.btn.bianco{background:#fff;color:var(--blu);border-color:#fff}
+
+/* sheet */
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:78%;overflow-y:auto;background:var(--carta);color:var(--grafite);z-index:6;padding:20px calc(var(--sr) + 20px) calc(var(--sb) + 20px) calc(var(--sl) + 20px);border-top:1.5px solid var(--grafite)}
+.sheet header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sheet h2{font-size:24px}
+.sheet h3{font:12px var(--mono);letter-spacing:1.5px;color:var(--blu);margin:18px 0 8px;text-transform:uppercase}
+.clip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:#fff;border:1.5px solid var(--grafite);padding:12px;margin-bottom:8px}
+.clip .nome{font:13px var(--mono);overflow-wrap:anywhere}
+.clip .meta{font:12px var(--mono);color:var(--grigio)}
+.clip .azioni{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.clip .azioni button{min-height:40px;padding:0 14px;border:1.5px solid var(--grafite);font:700 13px var(--mono)}
+.clip .azioni .salva{background:var(--blu);color:#fff;border-color:var(--blu)}
+.vuoto{color:var(--grigio);font-size:14px;margin:0}
+.campo{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(27,31,42,.15);font-size:15px}
+.campo select{font:14px var(--mono);max-width:60%;padding:8px;border:1.5px solid var(--grafite);background:#fff;color:var(--grafite)}
+.campo input[type=checkbox]{width:24px;height:24px;accent-color:var(--blu)}
+.campo input[type=range]{width:50%;accent-color:var(--blu)}
+.hint{font:12px/1.5 var(--mono);color:var(--grigio);margin:8px 0 0}
+
+/* ---------- REMOTE ---------- */
+#vRemote{color:#fff}
+#remCode{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;padding:calc(var(--st) + 24px) 20px calc(var(--sb) + 24px)}
+#remCode h1{font-size:clamp(26px,5vw,36px)}
+#remCode p{margin:0;max-width:520px;color:rgba(255,255,255,.85)}
+.cifre{display:flex;gap:14px}
+.cifre span{width:clamp(58px,14vw,76px);height:clamp(70px,17vw,92px);display:grid;place-items:center;border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.04);font:700 clamp(34px,8vw,44px) var(--mono)}
+.cifre span.piena{background:rgba(255,255,255,.1);border-color:#fff}
+.cifre span.cur{border:2.5px solid #fff}
+.tasti{display:grid;grid-template-columns:repeat(3,96px);gap:10px}
+.tasti button{height:56px;border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.06);font:700 22px var(--mono)}
+.tasti button.p{font-size:14px}
+.tasti button:active,.preset:active,.sq:active{background:rgba(255,255,255,.22)}
+#btnCollega{width:308px;max-width:100%;min-height:56px}
+#btnCollega:disabled{opacity:.45}
+#remCodeStato{font:12px/1.5 var(--mono);color:var(--azzurro);max-width:520px}
+#remCodeStato.err{color:#fff;background:var(--rosso);padding:6px 10px}
+.indietro{position:absolute;left:calc(var(--sl) + 16px);top:calc(var(--st) + 14px);font:13px var(--mono);color:var(--azzurro);min-height:44px;padding:0 6px}
+
+#remMain{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:minmax(0,1fr);gap:40px;padding:calc(var(--st) + 28px) calc(var(--sr) + 40px) calc(var(--sb) + 28px) calc(var(--sl) + 40px);overflow-y:auto}
+.colA{display:flex;flex-direction:column;gap:18px;justify-content:center;min-height:0}
+.colB{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+.intest{display:flex;align-items:center;gap:14px}
+.intest h1{font-size:28px}
+.intest .sp{flex:1}
+.intest .link{font:12px var(--mono);color:var(--azzurro);min-height:44px;padding:0 4px}
+.pvWrap{position:relative;width:100%;flex:1;min-height:200px;display:grid;place-items:center}
+#remPv{position:relative;width:100%;height:100%;border:1.5px solid #fff;overflow:hidden;touch-action:none;cursor:grab}
+#remVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:transparent}
+#remPv .guide{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(33.33% - .5px),rgba(255,255,255,.18) calc(33.33% - .5px),rgba(255,255,255,.18) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.18) calc(66.66% - .5px),rgba(255,255,255,.18) calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.18) calc(33.33% - .5px),rgba(255,255,255,.18) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.18) calc(66.66% - .5px),rgba(255,255,255,.18) calc(66.66% + .5px),transparent calc(66.66% + .5px))}
+#remPv .attesa{position:absolute;inset:0;display:grid;place-items:center;font:12px var(--mono);letter-spacing:1.5px;color:rgba(255,255,255,.45);text-align:center;padding:12px}
+#remPv.live .attesa{display:none}
+#remPv .chipRec{position:absolute;left:14px;top:14px}
+#remPv .liveLab{position:absolute;right:14px;top:18px;font:12px var(--mono);letter-spacing:1px;color:rgba(255,255,255,.75)}
+#remPv .aiuto{position:absolute;left:14px;bottom:12px;right:124px;font:12px var(--mono);color:rgba(255,255,255,.75)}
+#remPv .minimap{top:auto;right:14px;bottom:14px;width:96px}
+.dati{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dato{border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.06);padding:12px 16px}
+.dato small{display:block;font:12px var(--mono);letter-spacing:1.5px;color:var(--azzurro)}
+.dato b{display:block;font-weight:700;font-style:italic;font-size:26px;line-height:1.2;white-space:nowrap}
+.ghiera{position:relative;width:min(320px,80vw);aspect-ratio:1;touch-action:none;cursor:grab;user-select:none}
+.ghiera svg{position:absolute;inset:0;width:100%;height:100%}
+.ghiera .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.ghiera .val b{font-weight:700;font-style:italic;font-size:60px;line-height:1}
+.ghiera .val small{font:12px var(--mono);letter-spacing:2px;color:var(--azzurro);margin-top:6px}
+.recRiga{display:flex;align-items:center;gap:18px}
+.recRiga b{display:block;font-weight:700;font-style:italic;font-size:24px;text-transform:uppercase}
+.recRiga small{display:block;font:13px var(--mono);color:var(--azzurro)}
+.btnReset{min-height:46px;padding:0 22px;border:1.5px solid rgba(255,255,255,.7);font:700 14px var(--mono);letter-spacing:1px}
+@media (max-width:900px){
+  #remMain{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:20px;padding:calc(var(--st) + 16px) calc(var(--sr) + 16px) calc(var(--sb) + 20px) calc(var(--sl) + 16px)}
+  .pvWrap{flex:none;height:50vh}
+  .ghiera{width:min(260px,70vw)}
+  .ghiera .val b{font-size:48px}
+  .dato b{font-size:20px}
+  .intest h1{font-size:22px}
+}
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 24px);transform:translateX(-50%);z-index:20;max-width:calc(100% - 32px);background:var(--carta);color:var(--grafite);border:1.5px solid var(--grafite);padding:10px 14px;font:13px/1.4 var(--mono);display:none}
+#toast.on{display:block}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 200 200">
+    <rect width="200" height="200" fill="#2350A8"/>
+    <path d="M100 12 V188 M12 100 H192" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="16 5 3 5" opacity=".75"/>
+    <path d="M155.2 56.9 A70 70 0 1 0 155.2 143.1" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="70.4" cy="163.4" r="3.8" fill="#2350A8"/><circle cx="36.6" cy="129.6" r="3.8" fill="#2350A8"/><circle cx="36.6" cy="70.4" r="3.8" fill="#2350A8"/><circle cx="70.4" cy="36.6" r="3.8" fill="#2350A8"/>
+    <path d="M157 148 C 170 162, 172 184, 194 186" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+    <g transform="matrix(1 0 -0.268 1 35.4 0)"><path d="M90 70 V132 H128" fill="none" stroke="#2350A8" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/><path d="M90 70 V132 H128" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></g>
+  </symbol>
+</svg>
+
+<!-- HOME -->
+<section id="vHome" class="view grid-carta">
+  <div class="home">
+    <svg width="72" height="72" role="img" aria-label="Carpi Lab"><use href="#logo"/></svg>
+    <p class="eyebrow">CARPI LAB · STRUMENTI</p>
+    <h1 class="titolo">Zoom<br>remoto</h1>
+    <p class="intro">Un secondo dispositivo fa da telecomando: zoomi e avvii la registrazione mentre l'iPhone riprende.</p>
+    <div id="homeAvviso" class="avviso" hidden></div>
+    <button class="scelta blu" id="btnFoto"><small>QUESTO DISPOSITIVO REGISTRA</small><strong>Fotocamera</strong><span>Riprende il video e applica lo zoom. Mostra un codice da 4 cifre.</span></button>
+    <button class="scelta" id="btnTele"><small>QUESTO DISPOSITIVO COMANDA</small><strong>Telecomando</strong><span>Inserisci il codice dell'iPhone e controlla zoom e REC. Ideale su iPad.</span></button>
+    <p class="nota">Il video resta salvato sul dispositivo Fotocamera.</p>
+  </div>
+</section>
+
+<!-- CAMERA -->
+<section id="vCam" class="view grid-scuro" hidden>
+  <div id="camStage">
+    <video id="camVideo" playsinline muted autoplay></video>
+    <canvas id="camCanvas"></canvas>
+  </div>
+  <div class="camTop">
+    <span class="chip isrec" id="camRecChip" hidden><i></i><span id="camRecT">REC 00:00</span></span>
+    <span class="chip" id="camStato"><i></i><span id="camStatoT">Avvio…</span></span>
+  </div>
+  <div class="minimap" id="camMini" style="aspect-ratio:9/16"><b id="camMiniR"></b></div>
+  <div class="camBottom">
+    <div class="zval" id="camZ">1,0×</div>
+    <div class="ruler" id="camRuler" aria-label="Trascina per zoomare"></div>
+    <div class="presets" id="camPresets"></div>
+    <div class="camRow">
+      <button class="sq" id="camBtnClip" aria-label="Video e impostazioni"><b id="camClipN">0</b><small>CLIP</small></button>
+      <button class="rec" id="camBtnRec" aria-label="Registra"><b></b></button>
+      <div class="sq" aria-label="Codice abbinamento"><b id="camCode">····</b><small>CODICE</small></div>
+    </div>
+  </div>
+  <div class="sheet" id="camSheet" hidden>
+    <header><h2 class="titolo">Video</h2><button class="btn" id="camSheetX">Chiudi</button></header>
+    <div id="camClips"></div>
+    <p class="hint">I video restano in memoria finché la pagina è aperta: salvali prima di chiuderla o ricaricarla. "Salva" apre il menu Condividi di iOS, dove puoi scegliere "Salva video" per metterli in Foto.</p>
+    <h3>Impostazioni</h3>
+    <label class="campo">Fotocamera <select id="selCam"><option value="">Posteriore (predefinita)</option></select></label>
+    <label class="campo">Registra audio <input type="checkbox" id="chkMic" checked></label>
+    <label class="campo" id="rowHw" hidden>Zoom ottico (sensore) <input type="checkbox" id="chkHw"></label>
+    <label class="campo">Fluidità zoom <input type="range" id="rngSmooth" min="0.05" max="0.6" step="0.01" value="0.18"></label>
+    <label class="campo">Codice <button class="btn" id="btnNuovoCod" type="button">Nuovo codice</button></label>
+    <p class="hint" id="camInfo"></p>
+  </div>
+  <div class="overlay" id="camErr" hidden><div class="box"><h2 class="titolo">Fotocamera non disponibile</h2><p id="camErrT"></p><button class="btn pieno" id="camErrRiprova">Riprova</button> <button class="btn" id="camErrHome">Indietro</button></div></div>
+</section>
+
+<!-- REMOTE -->
+<section id="vRemote" class="view grid-blu" hidden>
+  <div id="remCode">
+    <button class="indietro" id="remHome">‹ Indietro</button>
+    <svg width="64" height="64" role="img" aria-label="Carpi Lab"><use href="#logo"/></svg>
+    <h1 class="titolo">Collega il telecomando</h1>
+    <p>Inserisci il codice a 4 cifre che vedi sull'iPhone in modalità Fotocamera.</p>
+    <div class="cifre" id="cifre"><span></span><span></span><span></span><span></span></div>
+    <div class="tasti" id="tasti"></div>
+    <button class="btn bianco" id="btnCollega" disabled>Collega</button>
+    <div id="remCodeStato">Funziona anche su reti diverse; sulla stessa rete Wi-Fi il collegamento è più stabile.</div>
+  </div>
+  <div id="remMain" hidden>
+    <div class="colA">
+      <div class="intest">
+        <svg width="44" height="44" role="img" aria-label="Carpi Lab"><use href="#logo"/></svg>
+        <h1 class="titolo">Telecomando</h1>
+        <span class="sp"></span>
+        <span class="chip" id="remStato"><i></i><span id="remStatoT">Collegamento…</span></span>
+        <button class="link" id="remCambia">Cambia</button>
+      </div>
+      <div class="pvWrap">
+        <div id="remPv" class="grid-scuro">
+          <video id="remVideo" playsinline muted autoplay></video>
+          <div class="guide"></div>
+          <div class="attesa">IN ATTESA DEL VIDEO DALL'IPHONE…</div>
+          <span class="chip isrec chipRec" id="remRecChip" hidden><i></i><span id="remRecT">REC 00:00</span></span>
+          <span class="liveLab" id="remLive">LIVE</span>
+          <span class="aiuto">Trascina per spostare l'inquadratura · doppio tocco = 1×</span>
+          <div class="minimap" id="remMini" style="aspect-ratio:16/9"><b id="remMiniR"></b></div>
+        </div>
+      </div>
+      <div class="dati">
+        <div class="dato"><small>ZOOM</small><b id="dZ">1,0×</b></div>
+        <div class="dato"><small>DURATA</small><b id="dT">00:00</b></div>
+        <div class="dato"><small>CLIP SU IPHONE</small><b id="dN">0</b></div>
+      </div>
+    </div>
+    <div class="colB">
+      <div class="ghiera" id="ghiera" aria-label="Ghiera zoom: trascina in cerchio">
+        <svg viewBox="0 0 320 320" aria-hidden="true">
+          <circle cx="160" cy="160" r="158.5" fill="rgba(255,255,255,.07)" stroke="#fff" stroke-width="2"/>
+          <g id="ghieraRot"><path id="ghieraTacche" stroke="rgba(255,255,255,.75)" stroke-width="2" stroke-linecap="round"/><circle cx="160" cy="42" r="9" fill="#fff"/></g>
+          <circle cx="160" cy="160" r="102" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.5" stroke-dasharray="16 5 3 5"/>
+        </svg>
+        <div class="val"><b id="remZ">1,0×</b><small>GIRA LA GHIERA</small></div>
+      </div>
+      <div class="presets" id="remPresets"></div>
+      <div class="recRiga">
+        <button class="rec" id="remBtnRec" aria-label="Registra" disabled><b></b></button>
+        <div><b id="remRecLab">Registra</b><small id="remRecSub">sull'iPhone</small></div>
+      </div>
+      <button class="btnReset" id="remReset">RESET 1×</button>
+    </div>
+  </div>
+</section>
+
+<div id="toast" role="status"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
+{
+'use strict';
+const PREFIX = 'carpilab-zoomremoto-v1-';
+const PRESETS = [1, 2, 3, 5];
+const ZK = 0.35; // radianti di ghiera -> fattore di zoom (e^(0,35) per radiante)
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (v, d) => { if (v === null || v === undefined || v === '') return d; const n = Number(v); return Number.isFinite(n) ? n : d; };
+const fmtZ = z => z.toFixed(1).replace('.', ',') + '×';
+const fmtT = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
+const NET_ERR = ['network', 'server-error', 'socket-error', 'socket-closed'];
+let toastT = 0;
+function toast(msg, ms = 3200){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function show(id){ for (const s of document.querySelectorAll('section.view')) s.hidden = s.id !== id; }
+function setChip(el, txtEl, msg, err){ txtEl.textContent = msg; el.classList.toggle('err', !!err); }
+
+let wake = null;
+async function keepAwake(){ try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch(e){} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (CAM.active || REM.active)) keepAwake(); });
+
+function mkPresets(box, onPick){
+  box.innerHTML = PRESETS.map(v => `<button class="preset" data-z="${v}">${v}×</button>`).join('');
+  box.addEventListener('click', e => { const b = e.target.closest('.preset'); if (b) onPick(Number(b.dataset.z)); });
+}
+function markPresets(box, z){ for (const b of box.children) b.classList.toggle('on', Math.abs(Number(b.dataset.z) - z) < 0.05); }
+function setMini(box, rect, z, cx, cy, ar){
+  box.style.aspectRatio = String(ar);
+  const w = 100 / z, h = 100 / z;
+  rect.style.width = w + '%'; rect.style.height = h + '%';
+  rect.style.left = (cx * 100 - w / 2) + '%'; rect.style.top = (cy * 100 - h / 2) + '%';
+}
+
+/* ---------------- HOME ---------------- */
+(function home(){
+  const msgs = [];
+  if (!window.isSecureContext) msgs.push('La pagina va aperta da un indirizzo https (es. GitHub Pages): da file locale o http la fotocamera non funziona.');
+  if (typeof Peer === 'undefined') msgs.push('La libreria di collegamento (PeerJS) non si è caricata: controlla la connessione e ricarica.');
+  if (msgs.length){ const a = $('#homeAvviso'); a.textContent = msgs.join(' '); a.hidden = false; }
+  $('#btnFoto').addEventListener('click', camStart);
+  $('#btnTele').addEventListener('click', remStart);
+})();
+
+/* ---------------- FOTOCAMERA ---------------- */
+const CAM = { active:false, stream:null, track:null, video:null, canvas:null, ctx:null, hw:null, useHw:false,
+  z:1, tz:1, cx:.5, cy:.5, tcx:.5, tcy:.5, smooth:.18, rec:null, recStart:0, clips:[], cs:null,
+  peer:null, code:'', conns:new Set(), calls:new Map(), lastBc:0, lastSent:'', hwBusy:false, hwLast:0, hwVal:null,
+  shownZ:'', shownT:'', ar:9/16 };
+
+function camLimits(){ return (CAM.useHw && CAM.hw) ? [CAM.hw.min, Math.min(CAM.hw.max, 10)] : [1, 5]; }
+function camSet(z, cx, cy){
+  const [a, b] = camLimits();
+  CAM.tz = clamp(num(z, CAM.tz), a, b);
+  if (CAM.useHw){ CAM.tcx = CAM.tcy = .5; }
+  else { const h = .5 / Math.max(1, CAM.tz); CAM.tcx = clamp(num(cx, CAM.tcx), h, 1 - h); CAM.tcy = clamp(num(cy, CAM.tcy), h, 1 - h); }
+  markPresets($('#camPresets'), CAM.tz);
+  camBroadcast(true);
+}
+
+async function camStart(){
+  show('vCam'); CAM.active = true; keepAwake();
+  CAM.video = $('#camVideo'); CAM.canvas = $('#camCanvas'); CAM.ctx = CAM.canvas.getContext('2d');
+  CAM.smooth = clamp(num(store.get('zr_smooth'), .18), .05, .6); $('#rngSmooth').value = CAM.smooth;
+  const ok = await camOpenStream();
+  if (!ok) return;
+  if (!CAM.peer) camPeerStart();
+  if (!CAM.loop){ CAM.loop = true; requestAnimationFrame(camFrame); }
+}
+
+function camFail(e){
+  let m = 'Errore: ' + (e && e.name ? e.name : 'sconosciuto') + '.';
+  if (!window.isSecureContext) m = 'La pagina non è in https: la fotocamera funziona solo da un indirizzo sicuro, per esempio GitHub Pages.';
+  else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) m = 'Questo browser non dà accesso alla fotocamera. Su iPhone usa Safari aggiornato.';
+  else if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) m = 'Permesso negato. Su iPhone: Impostazioni › App › Safari › Fotocamera (e Microfono) › Chiedi o Consenti, poi tocca Riprova.';
+  else if (e && e.name === 'NotReadableError') m = "La fotocamera è usata da un'altra app. Chiudila e tocca Riprova.";
+  else if (e && e.name === 'OverconstrainedError') m = 'La fotocamera scelta non supporta queste impostazioni: torna a "Posteriore (predefinita)".';
+  $('#camErrT').textContent = m; $('#camErr').hidden = false;
+  return false;
+}
+
+async function camOpenStream(){
+  $('#camErr').hidden = true;
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camFail(null);
+  if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
+  const devId = $('#selCam').value;
+  const v = { width:{ ideal:1920 }, height:{ ideal:1080 }, frameRate:{ ideal:30 } };
+  if (devId) v.deviceId = { exact:devId }; else v.facingMode = { ideal:'environment' };
+  const wantMic = $('#chkMic').checked;
+  try { CAM.stream = await navigator.mediaDevices.getUserMedia({ video:v, audio:wantMic }); }
+  catch(e){
+    if (!wantMic) return camFail(e);
+    try { CAM.stream = await navigator.mediaDevices.getUserMedia({ video:v, audio:false }); toast('Microfono non disponibile: registro senza audio'); }
+    catch(e2){ return camFail(e2); }
+  }
+  CAM.track = CAM.stream.getVideoTracks()[0];
+  CAM.video.srcObject = CAM.stream;
+  try { await CAM.video.play(); } catch(e){}
+  const caps = CAM.track.getCapabilities ? CAM.track.getCapabilities() : {};
+  CAM.hw = (caps.zoom && caps.zoom.max > caps.zoom.min) ? { min:caps.zoom.min, max:caps.zoom.max, step:caps.zoom.step || .1 } : null;
+  $('#rowHw').hidden = !CAM.hw;
+  if (!CAM.hw){ CAM.useHw = false; $('#chkHw').checked = false; }
+  CAM.hwVal = null;
+  $('#camInfo').textContent = 'Zoom ottico: ' + (CAM.hw ? `disponibile (${CAM.hw.min}–${CAM.hw.max}×)` : 'non esposto dal browser, uso lo zoom digitale (max 5×)') + '.';
+  camListDevices();
+  camSet(CAM.tz, CAM.tcx, CAM.tcy);
+  return true;
+}
+
+async function camListDevices(){
+  try {
+    const sel = $('#selCam'), cur = sel.value;
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    sel.innerHTML = '<option value="">Posteriore (predefinita)</option>';
+    devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ('Fotocamera ' + (i + 1)); sel.appendChild(o); });
+    sel.value = cur;
+  } catch(e){}
+}
+
+function camHwApply(z){
+  if (!CAM.hw || CAM.hwBusy) return;
+  const now = performance.now(); if (now - CAM.hwLast < 70) return;
+  const s = CAM.hw.step || .1;
+  const val = clamp(Math.round(z / s) * s, CAM.hw.min, CAM.hw.max);
+  if (CAM.hwVal !== null && Math.abs(val - CAM.hwVal) < s / 2) return;
+  CAM.hwBusy = true; CAM.hwLast = now;
+  CAM.track.applyConstraints({ advanced:[{ zoom:val }] })
+    .then(() => { CAM.hwVal = val; })
+    .catch(() => { CAM.useHw = false; $('#chkHw').checked = false; toast('Zoom ottico non accettato: uso lo zoom digitale'); camSet(CAM.tz); })
+    .finally(() => { CAM.hwBusy = false; });
+}
+
+function camFrame(){
+  if (!CAM.active){ CAM.loop = false; return; }
+  requestAnimationFrame(camFrame);
+  const v = CAM.video, vw = v.videoWidth, vh = v.videoHeight;
+  if (!vw || !vh) return;
+  const sc = Math.min(1, 1920 / Math.max(vw, vh));
+  const W = Math.round(vw * sc), H = Math.round(vh * sc), c = CAM.canvas;
+  if (c.width !== W || c.height !== H){ c.width = W; c.height = H; }
+  CAM.ar = vw / vh;
+  const k = CAM.smooth;
+  CAM.z += (CAM.tz - CAM.z) * k; if (Math.abs(CAM.tz - CAM.z) < .002) CAM.z = CAM.tz;
+  CAM.cx += (CAM.tcx - CAM.cx) * k; CAM.cy += (CAM.tcy - CAM.cy) * k;
+  const ctx = CAM.ctx;
+  if (CAM.useHw){ ctx.drawImage(v, 0, 0, W, H); camHwApply(CAM.z); }
+  else {
+    const z = Math.max(1, CAM.z), sw = vw / z, sh = vh / z, h = .5 / z;
+    const cx = clamp(CAM.cx, h, 1 - h), cy = clamp(CAM.cy, h, 1 - h);
+    ctx.drawImage(v, cx * vw - sw / 2, cy * vh - sh / 2, sw, sh, 0, 0, W, H);
+  }
+  const zs = fmtZ(CAM.z); if (zs !== CAM.shownZ){ CAM.shownZ = zs; $('#camZ').textContent = zs; }
+  const rz = Math.log(Math.max(.1, CAM.z)) * 160;
+  $('#camRuler').style.backgroundPosition = `${-rz}px 100%, ${-rz}px 100%`;
+  setMini($('#camMini'), $('#camMiniR'), CAM.useHw ? 1 : Math.max(1, CAM.z), CAM.useHw ? .5 : CAM.cx, CAM.useHw ? .5 : CAM.cy, CAM.ar);
+  if (CAM.rec){ const t = 'REC ' + fmtT((performance.now() - CAM.recStart) / 1000); if (t !== CAM.shownT){ CAM.shownT = t; $('#camRecT').textContent = t; } }
+  camBroadcast();
+}
+
+/* registrazione */
+function pickMime(){
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  const l = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  for (const m of l) if (MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+function camCanvasStream(){ if (!CAM.cs) CAM.cs = CAM.canvas.captureStream(30); return CAM.cs; }
+function camRecUI(){
+  const on = !!CAM.rec;
+  $('#camBtnRec').classList.toggle('on', on); $('#camBtnRec').setAttribute('aria-label', on ? 'Ferma' : 'Registra');
+  $('#camRecChip').hidden = !on; $('#chkHw').disabled = on; $('#selCam').disabled = on; $('#chkMic').disabled = on;
+}
+function camRecStart(){
+  if (CAM.rec || !CAM.stream) return;
+  if (!window.MediaRecorder){ toast('Questo browser non può registrare video'); return; }
+  const tracks = [...camCanvasStream().getVideoTracks(), ...CAM.stream.getAudioTracks()];
+  const ms = new MediaStream(tracks), mime = pickMime();
+  let r;
+  try { r = new MediaRecorder(ms, mime ? { mimeType:mime, videoBitsPerSecond:12e6 } : { videoBitsPerSecond:12e6 }); }
+  catch(e){ try { r = new MediaRecorder(ms); } catch(e2){ toast('Impossibile avviare la registrazione'); return; } }
+  const chunks = [], start = performance.now(), when = new Date();
+  r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  r.onstop = () => {
+    const type = (r.mimeType || mime || 'video/mp4').split(';')[0];
+    camAddClip(new Blob(chunks, { type }), type, (performance.now() - start) / 1000, when);
+  };
+  r.start(1000);
+  CAM.rec = r; CAM.recStart = start; CAM.shownT = '';
+  camRecUI(); camBroadcast(true);
+}
+function camRecStop(){
+  if (!CAM.rec) return;
+  try { if (CAM.rec.state !== 'inactive') CAM.rec.stop(); } catch(e){}
+  CAM.rec = null; camRecUI(); camBroadcast(true);
+}
+function camRecToggle(on){ if (on === undefined) on = !CAM.rec; on ? camRecStart() : camRecStop(); }
+
+function camAddClip(blob, type, dur, when){
+  if (!blob.size){ toast('Registrazione vuota: riprova'); return; }
+  const p = n => String(n).padStart(2, '0');
+  const ext = type.includes('mp4') ? 'mp4' : 'webm';
+  const name = `CarpiLab_zoom_${when.getFullYear()}${p(when.getMonth() + 1)}${p(when.getDate())}_${p(when.getHours())}${p(when.getMinutes())}${p(when.getSeconds())}.${ext}`;
+  CAM.clips.unshift({ blob, type, dur, name, url:URL.createObjectURL(blob) });
+  camRenderClips(); camBroadcast(true);
+  toast('Video pronto: tocca CLIP per salvarlo');
+}
+function camRenderClips(){
+  $('#camClipN').textContent = CAM.clips.length;
+  const box = $('#camClips'); box.textContent = '';
+  if (!CAM.clips.length){ const p = document.createElement('p'); p.className = 'vuoto'; p.textContent = 'Nessun video registrato.'; box.appendChild(p); return; }
+  CAM.clips.forEach((c, i) => {
+    const d = document.createElement('div'); d.className = 'clip';
+    const n = document.createElement('div'); n.className = 'nome'; n.textContent = c.name;
+    const m = document.createElement('div'); m.className = 'meta'; m.textContent = fmtT(c.dur) + ' · ' + (c.blob.size / 1048576).toFixed(1).replace('.', ',') + ' MB';
+    const a = document.createElement('div'); a.className = 'azioni';
+    const bS = document.createElement('button'); bS.className = 'salva'; bS.textContent = 'Salva'; bS.onclick = () => camSaveClip(c);
+    const bD = document.createElement('button'); bD.textContent = 'Scarica'; bD.onclick = () => camDownload(c);
+    const bX = document.createElement('button'); bX.textContent = 'Elimina'; bX.onclick = () => { if (bX.dataset.ok){ URL.revokeObjectURL(c.url); CAM.clips.splice(i, 1); camRenderClips(); camBroadcast(true); } else { bX.dataset.ok = 1; bX.textContent = 'Conferma'; } };
+    a.append(bS, bD, bX); d.append(n, m, a); box.appendChild(d);
+  });
+}
+function camDownload(c){ const a = document.createElement('a'); a.href = c.url; a.download = c.name; document.body.appendChild(a); a.click(); a.remove(); }
+async function camSaveClip(c){
+  try {
+    const f = new File([c.blob], c.name, { type:c.type });
+    if (navigator.canShare && navigator.canShare({ files:[f] })){ await navigator.share({ files:[f] }); return; }
+  } catch(e){ if (e && e.name === 'AbortError') return; }
+  camDownload(c);
+}
+
+/* collegamento */
+function newCode(){ return String(Math.floor(1000 + Math.random() * 9000)); }
+function camStatus(msg, err){
+  if (msg === undefined){ const n = [...CAM.conns].filter(c => c.open).length; msg = n ? (n > 1 ? n + ' telecomandi collegati' : 'Telecomando collegato') : 'In attesa del telecomando'; err = false; }
+  setChip($('#camStato'), $('#camStatoT'), msg, err);
+}
+function camPeerStart(){
+  if (typeof Peer === 'undefined'){ camStatus('Collegamento non disponibile', true); toast('PeerJS non caricato: puoi registrare, ma senza telecomando'); return; }
+  let code = store.get('zr_code'); if (!/^\d{4}$/.test(code || '')) code = newCode();
+  camOpenPeer(code);
+}
+function camOpenPeer(code){
+  if (CAM.peer){ try { CAM.peer.destroy(); } catch(e){} }
+  CAM.conns.clear(); CAM.calls.clear();
+  CAM.code = code; $('#camCode').textContent = code; camStatus('Collegamento al server…');
+  const p = new Peer(PREFIX + code, { debug:1 }); CAM.peer = p;
+  p.on('open', () => { store.set('zr_code', code); camStatus(); });
+  p.on('error', e => {
+    if (e.type === 'unavailable-id'){ camOpenPeer(newCode()); }
+    else if (NET_ERR.includes(e.type)) camStatus('Server non raggiungibile', true);
+    else if (e.type === 'browser-incompatible') camStatus('Browser non compatibile', true);
+  });
+  p.on('disconnected', () => { if (CAM.peer !== p) return; camStatus('Riconnessione…', true); setTimeout(() => { if (!p.destroyed && p.disconnected) try { p.reconnect(); } catch(e){} }, 1500); });
+  p.on('connection', conn => {
+    conn.on('open', () => { CAM.conns.add(conn); camStatus(); camSend(conn, camState()); camCall(conn.peer); });
+    conn.on('data', d => camOnData(d, conn));
+    conn.on('close', () => { CAM.conns.delete(conn); const c = CAM.calls.get(conn.peer); if (c){ try { c.close(); } catch(e){} CAM.calls.delete(conn.peer); } camStatus(); });
+    conn.on('error', () => {});
+  });
+}
+function camCall(id){
+  if (!CAM.peer || !CAM.canvas.width) { setTimeout(() => camCall(id), 500); return; }
+  const old = CAM.calls.get(id); if (old){ try { old.close(); } catch(e){} }
+  try { const call = CAM.peer.call(id, camCanvasStream()); if (call){ CAM.calls.set(id, call); call.on('error', () => {}); } } catch(e){}
+}
+function camOnData(d, conn){
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'zoom') camSet(d.z, d.cx, d.cy);
+  else if (d.t === 'rec') camRecToggle(!!d.on);
+  else if (d.t === 'hello') camSend(conn, camState());
+  else if (d.t === 'video') camCall(conn.peer);
+}
+function camState(){
+  const [a, b] = camLimits();
+  return { t:'state', z:+CAM.tz.toFixed(3), cx:+CAM.tcx.toFixed(4), cy:+CAM.tcy.toFixed(4), zmin:a, zmax:b, hw:CAM.useHw,
+    rec:!!CAM.rec, el:CAM.rec ? (performance.now() - CAM.recStart) / 1000 : 0, clips:CAM.clips.length, ar:+CAM.ar.toFixed(4) };
+}
+function camSend(c, s){ if (c && c.open) try { c.send(s); } catch(e){} }
+function camBroadcast(force){
+  const now = performance.now();
+  if (!force && now - CAM.lastBc < 250) return;
+  const s = camState(), js = JSON.stringify({ ...s, el:Math.floor(s.el) });
+  if (!force && js === CAM.lastSent) return;
+  CAM.lastBc = now; CAM.lastSent = js;
+  for (const c of CAM.conns) camSend(c, s);
+}
+
+/* gesti fotocamera */
+(function camGestures(){
+  const stage = $('#camStage'), pts = new Map();
+  let base = null, lastTap = 0;
+  const disp = () => { const r = stage.getBoundingClientRect(), c = $('#camCanvas'); if (!c.width) return { w:r.width, h:r.height }; const f = Math.min(r.width / c.width, r.height / c.height); return { w:c.width * f, h:c.height * f }; };
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    const now = Date.now(); if (pts.size === 1 && now - lastTap < 300){ camSet(1, .5, .5); lastTap = 0; } else lastTap = now;
+    base = snap();
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !base) return;
+    pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    const cur = snap();
+    if (pts.size >= 2 && base.d > 0){ camSet(base.z * cur.d / base.d, base.cx, base.cy); }
+    else if (pts.size === 1 && !CAM.useHw && CAM.tz > 1.001){
+      const d = disp(); camSet(CAM.tz, base.cx - (cur.x - base.x) / (d.w * CAM.tz), base.cy - (cur.y - base.y) / (d.h * CAM.tz));
+    }
+  });
+  const up = e => { pts.delete(e.pointerId); base = pts.size ? snap() : null; };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  function snap(){ const a = [...pts.values()]; const x = a.reduce((s, p) => s + p.x, 0) / a.length, y = a.reduce((s, p) => s + p.y, 0) / a.length; const d = a.length > 1 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0; return { x, y, d, z:CAM.tz, cx:CAM.tcx, cy:CAM.tcy }; }
+
+  const ru = $('#camRuler'); let rx = null, rz = 1;
+  ru.addEventListener('pointerdown', e => { ru.setPointerCapture(e.pointerId); rx = e.clientX; rz = CAM.tz; });
+  ru.addEventListener('pointermove', e => { if (rx === null) return; camSet(rz * Math.exp(-(e.clientX - rx) / 160)); });
+  const rup = () => { rx = null; }; ru.addEventListener('pointerup', rup); ru.addEventListener('pointercancel', rup);
+
+  mkPresets($('#camPresets'), z => camSet(z));
+  $('#camBtnRec').addEventListener('click', () => camRecToggle());
+  $('#camBtnClip').addEventListener('click', () => { camRenderClips(); $('#camSheet').hidden = false; });
+  $('#camSheetX').addEventListener('click', () => { $('#camSheet').hidden = true; });
+  $('#selCam').addEventListener('change', camOpenStream);
+  $('#chkMic').addEventListener('change', camOpenStream);
+  $('#chkHw').addEventListener('change', e => {
+    CAM.useHw = e.target.checked && !!CAM.hw;
+    if (!CAM.useHw && CAM.hw && CAM.track){ CAM.track.applyConstraints({ advanced:[{ zoom:CAM.hw.min }] }).catch(() => {}); CAM.hwVal = null; }
+    CAM.z = CAM.useHw ? CAM.tz : CAM.z; camSet(CAM.tz, .5, .5);
+  });
+  $('#rngSmooth').addEventListener('input', e => { CAM.smooth = num(e.target.value, .18); store.set('zr_smooth', CAM.smooth); });
+  $('#btnNuovoCod').addEventListener('click', () => { if (CAM.rec){ toast('Ferma la registrazione prima di cambiare codice'); return; } camOpenPeer(newCode()); });
+  $('#camErrRiprova').addEventListener('click', async () => { if (await camOpenStream()){ if (!CAM.peer) camPeerStart(); if (!CAM.loop){ CAM.loop = true; requestAnimationFrame(camFrame); } } });
+  $('#camErrHome').addEventListener('click', () => { CAM.active = false; if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop()); CAM.stream = null; show('vHome'); });
+  window.addEventListener('beforeunload', e => { if (CAM.clips.length || CAM.rec){ e.preventDefault(); e.returnValue = ''; } });
+})();
+
+/* ---------------- TELECOMANDO ---------------- */
+const REM = { active:false, peer:null, conn:null, call:null, st:null, z:1, cx:.5, cy:.5, lastIn:0, sendT:0, pend:false, code:'', digits:[], elAt:0, shownT:'' };
+
+function remStart(){
+  show('vRemote'); REM.active = true; keepAwake();
+  $('#remCode').hidden = false; $('#remMain').hidden = true;
+  const last = store.get('zr_last'); REM.digits = /^\d{4}$/.test(last || '') ? last.split('') : [];
+  remDigits();
+}
+function remDigits(){
+  const sp = $('#cifre').children;
+  for (let i = 0; i < 4; i++){ sp[i].textContent = REM.digits[i] || ''; sp[i].classList.toggle('piena', !!REM.digits[i]); sp[i].classList.toggle('cur', i === REM.digits.length); }
+  $('#btnCollega').disabled = REM.digits.length !== 4;
+}
+function remKey(k){
+  if (k === 'C') REM.digits = [];
+  else if (k === 'D') REM.digits.pop();
+  else if (/^\d$/.test(k) && REM.digits.length < 4) REM.digits.push(k);
+  remDigits();
+}
+function remCodeStatus(msg, err){ const s = $('#remCodeStato'); s.textContent = msg; s.classList.toggle('err', !!err); }
+function remStatus(msg, err){
+  if (msg === undefined){ msg = (REM.conn && REM.conn.open) ? 'iPhone collegato · ' + REM.code : 'Non collegato'; err = !(REM.conn && REM.conn.open); }
+  setChip($('#remStato'), $('#remStatoT'), msg, err);
+}
+
+function remConnect(){
+  if (REM.digits.length !== 4) return;
+  if (typeof Peer === 'undefined'){ remCodeStatus('PeerJS non caricato: controlla la connessione e ricarica la pagina.', true); return; }
+  const code = REM.digits.join(''); REM.code = code; store.set('zr_last', code);
+  remCodeStatus('Collegamento in corso…'); $('#btnCollega').disabled = true;
+  if (REM.peer){ try { REM.peer.destroy(); } catch(e){} }
+  REM.conn = null; REM.st = null;
+  const p = new Peer({ debug:1 }); REM.peer = p;
+  let to = 0;
+  p.on('open', () => {
+    const c = p.connect(PREFIX + code, { reliable:true }); REM.conn = c;
+    to = setTimeout(() => { if (!c.open){ remCodeStatus("Nessuna risposta: controlla il codice e che l'iPhone sia sulla schermata Fotocamera.", true); $('#btnCollega').disabled = false; } }, 10000);
+    c.on('open', () => { clearTimeout(to); $('#remCode').hidden = true; $('#remMain').hidden = false; remStatus(); c.send({ t:'hello' }); setTimeout(() => { if (!$('#remPv').classList.contains('live') && c.open) c.send({ t:'video' }); }, 5000); });
+    c.on('data', remOnData);
+    c.on('close', () => { remStatus('Collegamento chiuso', true); $('#remBtnRec').disabled = true; $('#remPv').classList.remove('live'); });
+    c.on('error', () => {});
+  });
+  p.on('call', call => {
+    if (REM.call){ try { REM.call.close(); } catch(e){} }
+    REM.call = call; call.answer();
+    call.on('stream', s => { const v = $('#remVideo'); v.srcObject = s; v.play().catch(() => {}); });
+    call.on('close', () => $('#remPv').classList.remove('live'));
+    call.on('error', () => {});
+  });
+  p.on('error', e => {
+    clearTimeout(to);
+    if (e.type === 'peer-unavailable'){ $('#remCode').hidden = false; $('#remMain').hidden = true; remCodeStatus("Codice non trovato: apri la Fotocamera sull'iPhone e ricontrolla le 4 cifre.", true); $('#btnCollega').disabled = false; }
+    else if (NET_ERR.includes(e.type)){ remCodeStatus('Server di collegamento non raggiungibile: controlla la connessione.', true); remStatus('Server non raggiungibile', true); $('#btnCollega').disabled = false; }
+  });
+  p.on('disconnected', () => { if (REM.peer !== p) return; setTimeout(() => { if (!p.destroyed && p.disconnected) try { p.reconnect(); } catch(e){} }, 1500); });
+}
+
+function remOnData(d){
+  if (!d || typeof d !== 'object' || d.t !== 'state') return;
+  const s = { z:num(d.z, 1), cx:num(d.cx, .5), cy:num(d.cy, .5), zmin:num(d.zmin, 1), zmax:num(d.zmax, 5), hw:!!d.hw, rec:!!d.rec, el:num(d.el, 0), clips:num(d.clips, 0), ar:clamp(num(d.ar, 16/9), .3, 4) };
+  REM.st = s; REM.elAt = performance.now();
+  if (performance.now() - REM.lastIn > 900){ REM.z = s.z; REM.cx = s.cx; REM.cy = s.cy; }
+  if (s.ar !== REM.ar){ REM.ar = s.ar; remFit(); }
+  $('#remBtnRec').disabled = false;
+  $('#dN').textContent = s.clips;
+  remUI();
+}
+function remFit(){
+  const wrap = document.querySelector('.pvWrap'), pv = $('#remPv'), r = wrap.getBoundingClientRect(), ar = REM.ar || 16/9;
+  if (!r.width || !r.height) return;
+  let w = r.width, h = w / ar; if (h > r.height){ h = r.height; w = h * ar; }
+  pv.style.width = Math.floor(w) + 'px'; pv.style.height = Math.floor(h) + 'px';
+}
+const remRO = new ResizeObserver(remFit); remRO.observe(document.querySelector('.pvWrap'));
+function remUI(){
+  const s = REM.st || { rec:false, el:0, ar:16/9, hw:false };
+  $('#remZ').textContent = fmtZ(REM.z); $('#dZ').textContent = fmtZ(REM.z);
+  markPresets($('#remPresets'), REM.z);
+  $('#ghieraRot').setAttribute('transform', `rotate(${(Math.log(REM.z) / ZK * 180 / Math.PI).toFixed(2)} 160 160)`);
+  setMini($('#remMini'), $('#remMiniR'), s.hw ? 1 : REM.z, s.hw ? .5 : REM.cx, s.hw ? .5 : REM.cy, s.ar);
+  $('#remBtnRec').classList.toggle('on', s.rec);
+  $('#remRecLab').textContent = s.rec ? 'Ferma' : 'Registra';
+  $('#remRecChip').hidden = !s.rec;
+}
+function remTick(){
+  if (REM.active){
+    const s = REM.st;
+    const live = !!($('#remVideo').srcObject && $('#remVideo').videoWidth);
+    $('#remPv').classList.toggle('live', live);
+    $('#remLive').textContent = live ? 'LIVE' : 'SENZA VIDEO';
+    if (s){
+      const el = s.rec ? s.el + (performance.now() - REM.elAt) / 1000 : s.el;
+      const t = fmtT(el);
+      if (t !== REM.shownT){ REM.shownT = t; $('#dT').textContent = t; $('#remRecT').textContent = 'REC ' + t; $('#remRecSub').textContent = (s.rec ? t + ' · ' : '') + "sull'iPhone"; }
+    }
+  }
+  requestAnimationFrame(remTick);
+}
+requestAnimationFrame(remTick);
+
+function remSet(z, cx = REM.cx, cy = REM.cy){
+  const s = REM.st || { zmin:1, zmax:5, hw:false };
+  REM.z = clamp(num(z, REM.z), s.zmin, s.zmax);
+  if (s.hw){ REM.cx = REM.cy = .5; } else { const h = .5 / Math.max(1, REM.z); REM.cx = clamp(num(cx, REM.cx), h, 1 - h); REM.cy = clamp(num(cy, REM.cy), h, 1 - h); }
+  REM.lastIn = performance.now(); remUI();
+  const now = performance.now();
+  if (now - REM.sendT >= 40){ REM.sendT = now; remSendZoom(); }
+  else if (!REM.pend){ REM.pend = true; setTimeout(() => { REM.pend = false; REM.sendT = performance.now(); remSendZoom(); }, 40); }
+}
+function remSendZoom(){ if (REM.conn && REM.conn.open) try { REM.conn.send({ t:'zoom', z:REM.z, cx:REM.cx, cy:REM.cy }); } catch(e){} }
+
+(function remWire(){
+  const keys = ['1','2','3','4','5','6','7','8','9','C','0','D'];
+  $('#tasti').innerHTML = keys.map(k => `<button data-k="${k}" class="${k === 'C' || k === 'D' ? 'p' : ''}">${k === 'C' ? 'CANC' : k === 'D' ? 'DEL' : k}</button>`).join('');
+  $('#tasti').addEventListener('click', e => { const b = e.target.closest('button'); if (b) remKey(b.dataset.k); });
+  document.addEventListener('keydown', e => {
+    if ($('#vRemote').hidden || $('#remCode').hidden) return;
+    if (/^\d$/.test(e.key)) remKey(e.key); else if (e.key === 'Backspace') remKey('D'); else if (e.key === 'Enter') remConnect();
+  });
+  $('#btnCollega').addEventListener('click', remConnect);
+  $('#remHome').addEventListener('click', () => { REM.active = false; if (REM.peer) try { REM.peer.destroy(); } catch(e){} show('vHome'); });
+  $('#remCambia').addEventListener('click', () => { $('#remMain').hidden = true; $('#remCode').hidden = false; remCodeStatus('Inserisci il nuovo codice.'); $('#btnCollega').disabled = REM.digits.length !== 4; });
+  mkPresets($('#remPresets'), z => remSet(z));
+  $('#remReset').addEventListener('click', () => remSet(1, .5, .5));
+  $('#remBtnRec').addEventListener('click', () => { if (REM.conn && REM.conn.open && REM.st) REM.conn.send({ t:'rec', on:!REM.st.rec }); });
+
+  // ghiera
+  let tacche = '';
+  for (let i = 0; i < 72; i++){ const a = i * 5 * Math.PI / 180, l = i % 6 === 0, r1 = 157, r2 = l ? 138 : 147; tacche += `M${(160 + r1 * Math.sin(a)).toFixed(1)} ${(160 - r1 * Math.cos(a)).toFixed(1)}L${(160 + r2 * Math.sin(a)).toFixed(1)} ${(160 - r2 * Math.cos(a)).toFixed(1)}`; }
+  $('#ghieraTacche').setAttribute('d', tacche);
+  const gh = $('#ghiera'); let ga = null;
+  const ang = e => { const r = gh.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
+  gh.addEventListener('pointerdown', e => { gh.setPointerCapture(e.pointerId); ga = ang(e); });
+  gh.addEventListener('pointermove', e => { if (ga === null) return; const a = ang(e); let d = a - ga; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; ga = a; remSet(REM.z * Math.exp(d * ZK)); });
+  const gup = () => { ga = null; }; gh.addEventListener('pointerup', gup); gh.addEventListener('pointercancel', gup);
+  gh.addEventListener('wheel', e => { e.preventDefault(); remSet(REM.z * Math.exp(-e.deltaY / 400)); }, { passive:false });
+
+  // anteprima: trascina, pizzica, doppio tocco
+  const pv = $('#remPv'), pts = new Map(); let base = null, lastTap = 0;
+  const snap = () => { const a = [...pts.values()]; const x = a.reduce((s, p) => s + p.x, 0) / a.length, y = a.reduce((s, p) => s + p.y, 0) / a.length; return { x, y, d:a.length > 1 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0, z:REM.z, cx:REM.cx, cy:REM.cy }; };
+  pv.addEventListener('pointerdown', e => { pv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x:e.clientX, y:e.clientY }); const n = Date.now(); if (pts.size === 1 && n - lastTap < 300){ remSet(1, .5, .5); lastTap = 0; } else lastTap = n; base = snap(); });
+  pv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !base) return; pts.set(e.pointerId, { x:e.clientX, y:e.clientY }); const c = snap();
+    if (pts.size >= 2 && base.d > 0) remSet(base.z * c.d / base.d, base.cx, base.cy);
+    else if (pts.size === 1 && REM.z > 1.001 && !(REM.st && REM.st.hw)){ const w = pv.getBoundingClientRect().width, h = pv.getBoundingClientRect().height; remSet(REM.z, base.cx - (c.x - base.x) / (w * REM.z), base.cy - (c.y - base.y) / (h * REM.z)); }
+  });
+  const pup = e => { pts.delete(e.pointerId); base = pts.size ? snap() : null; };
+  pv.addEventListener('pointerup', pup); pv.addEventListener('pointercancel', pup);
+})();
+}
+</script>
+</body>
+</html>
