@@ -168,6 +168,11 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--azzurro);outli
   .dato b{font-size:20px}
   .intest h1{font-size:22px}
 }
+/* obiettivi */
+.lenti{display:flex;gap:10px;justify-content:center}
+.lente{min-width:56px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px dashed rgba(255,255,255,.65);background:rgba(255,255,255,.06);font:700 14px var(--mono);color:#fff}
+.lente.on{background:var(--azzurro);border:1.5px solid var(--azzurro);color:var(--grafite)}
+.lente:disabled{opacity:.5}
 /* clip sul telecomando */
 button.dato{text-align:left;color:#fff;cursor:pointer}
 button.dato:active{background:rgba(255,255,255,.18)}
@@ -244,6 +249,7 @@ button.dato:active{background:rgba(255,255,255,.18)}
   <div class="camBottom">
     <div class="zval" id="camZ">1,0×</div>
     <div class="ruler" id="camRuler" aria-label="Trascina per zoomare"></div>
+    <div class="lenti" id="camLenti" hidden></div>
     <div class="presets" id="camPresets"></div>
     <div class="camRow">
       <button class="sq" id="camBtnClip" aria-label="Video e impostazioni"><b id="camClipN">0</b><small>CLIP</small></button>
@@ -314,6 +320,7 @@ button.dato:active{background:rgba(255,255,255,.18)}
         </svg>
         <div class="val"><b id="remZ">1,0×</b><small>GIRA LA GHIERA</small></div>
       </div>
+      <div class="lenti" id="remLenti" hidden></div>
       <div class="presets" id="remPresets"></div>
       <div class="recRiga">
         <button class="rec" id="remBtnRec" aria-label="Registra" disabled><b></b></button>
@@ -373,6 +380,18 @@ function mkPresets(box, onPick){
   box.innerHTML = PRESETS.map(v => `<button class="preset" data-z="${v}">${v}×</button>`).join('');
   box.addEventListener('click', e => { const b = e.target.closest('.preset'); if (b) onPick(Number(b.dataset.z)); });
 }
+const fmtN = n => (Math.abs(n - Math.round(n)) < .05 ? String(Math.round(n)) : n.toFixed(1).replace('.', ',')) + '×';
+function labelPresets(box, base, tele){ for (const b of box.children){ const v = Number(b.dataset.z); b.textContent = tele ? 'T ' + fmtN(v) : fmtN(v * base); } }
+function zLabel(z, base, tele){ return tele ? 'T ' + fmtZ(z) : fmtZ(z * base); }
+function mkLenses(box, lenses, cur, onPick){
+  const key = JSON.stringify(lenses);
+  if (box.dataset.key !== key){
+    box.dataset.key = key; box.textContent = '';
+    for (const L of lenses){ const b = document.createElement('button'); b.className = 'lente'; b.dataset.k = L.k; b.textContent = L.label; b.addEventListener('click', () => onPick(L.k)); box.appendChild(b); }
+  }
+  box.hidden = lenses.length < 2;
+  for (const b of box.children) b.classList.toggle('on', b.dataset.k === cur);
+}
 function markPresets(box, z){ for (const b of box.children) b.classList.toggle('on', Math.abs(Number(b.dataset.z) - z) < 0.05); }
 function setMini(box, rect, z, cx, cy, ar){
   box.style.aspectRatio = String(ar);
@@ -395,7 +414,7 @@ function setMini(box, rect, z, cx, cy, ar){
 const CAM = { active:false, stream:null, track:null, video:null, canvas:null, ctx:null, hw:null, useHw:false,
   z:1, tz:1, cx:.5, cy:.5, tcx:.5, tcy:.5, smooth:.18, rec:null, recStart:0, clips:[], cs:null,
   peer:null, code:'', conns:new Set(), calls:new Map(), lastBc:0, lastSent:'', hwBusy:false, hwLast:0, hwVal:null,
-  shownZ:'', shownT:'', ar:9/16, clipSeq:0, txQ:[], txBusy:false, tx:null };
+  shownZ:'', shownT:'', ar:9/16, clipSeq:0, txQ:[], txBusy:false, tx:null, lenses:[], lens:'w', lensBusy:false };
 
 function camLimits(){ return (CAM.useHw && CAM.hw) ? [CAM.hw.min, Math.min(CAM.hw.max, 10)] : [1, 5]; }
 function camSet(z, cx, cy){
@@ -445,15 +464,20 @@ async function camOpenStream(){
   CAM.track = CAM.stream.getVideoTracks()[0];
   CAM.video.srcObject = CAM.stream;
   try { await CAM.video.play(); } catch(e){}
+  await camListDevices();
+  camCaps();
+  const L = CAM.lenses.find(x => x.id === devId); CAM.lens = L ? L.k : (devId ? '' : 'w');
+  CAM.z = 1; camSet(1, .5, .5); camLensUI();
+  return true;
+}
+
+function camCaps(){
   const caps = CAM.track.getCapabilities ? CAM.track.getCapabilities() : {};
   CAM.hw = (caps.zoom && caps.zoom.max > caps.zoom.min) ? { min:caps.zoom.min, max:caps.zoom.max, step:caps.zoom.step || .1 } : null;
   $('#rowHw').hidden = !CAM.hw;
   if (!CAM.hw){ CAM.useHw = false; $('#chkHw').checked = false; }
   CAM.hwVal = null;
-  $('#camInfo').textContent = 'Zoom ottico: ' + (CAM.hw ? `disponibile (${CAM.hw.min}–${CAM.hw.max}×)` : 'non esposto dal browser, uso lo zoom digitale (max 5×)') + '.';
-  camListDevices();
-  camSet(CAM.tz, CAM.tcx, CAM.tcy);
-  return true;
+  $('#camInfo').textContent = 'Zoom ottico: ' + (CAM.hw ? `disponibile (${CAM.hw.min}–${CAM.hw.max}×)` : 'non esposto dal browser, uso lo zoom digitale (max 5×)') + '. Obiettivi riconosciuti: ' + (CAM.lenses.length ? CAM.lenses.map(l => l.label).join(', ') : 'nessuno oltre a quello predefinito') + '.';
 }
 
 async function camListDevices(){
@@ -463,7 +487,45 @@ async function camListDevices(){
     sel.innerHTML = '<option value="">Posteriore (predefinita)</option>';
     devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ('Fotocamera ' + (i + 1)); sel.appendChild(o); });
     sel.value = cur;
+    CAM.lenses = camClassify(devs);
   } catch(e){}
+}
+function camClassify(devs){
+  const back = devs.filter(d => d.label && !/front|anterior|frontal/i.test(d.label));
+  const uw = back.find(d => /ultra/i.test(d.label));
+  const tele = back.find(d => /tele/i.test(d.label) && d !== uw);
+  const wide = back.find(d => d !== uw && d !== tele && !/dual|doppi|tripl|triple/i.test(d.label) && /back|rear|posterior/i.test(d.label));
+  const L = [];
+  if (uw) L.push({ k:'uw', f:.5, id:uw.deviceId, label:'0,5×' });
+  if (uw || tele) L.push({ k:'w', f:1, id:wide ? wide.deviceId : '', label:'1×' });
+  if (tele) L.push({ k:'t', f:0, id:tele.deviceId, label:'Tele' });
+  return L.length > 1 ? L : [];
+}
+function camBase(){ const L = CAM.lenses.find(x => x.k === CAM.lens); return { base:L && L.f ? L.f : 1, tele:!!(L && L.k === 't') }; }
+function camLensUI(){
+  mkLenses($('#camLenti'), CAM.lenses.map(({ k, label }) => ({ k, label })), CAM.lens, camSetLens);
+  const b = camBase(); labelPresets($('#camPresets'), b.base, b.tele); CAM.shownZ = '';
+}
+async function camSetLens(k){
+  const L = CAM.lenses.find(x => x.k === k);
+  if (!L || CAM.lensBusy || k === CAM.lens || !CAM.stream) return;
+  CAM.lensBusy = true; for (const b of $('#camLenti').children) b.disabled = true;
+  try {
+    const v = { width:{ ideal:1920 }, height:{ ideal:1080 }, frameRate:{ ideal:30 } };
+    if (L.id) v.deviceId = { exact:L.id }; else v.facingMode = { ideal:'environment' };
+    const audio = CAM.stream.getAudioTracks();
+    if (CAM.track) CAM.track.stop();
+    let s, nk = L.k, nid = L.id;
+    try { s = await navigator.mediaDevices.getUserMedia({ video:v, audio:false }); }
+    catch(e){ toast('Obiettivo non disponibile: torno al principale'); s = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' } }, audio:false }); nk = 'w'; nid = ''; }
+    CAM.stream = new MediaStream([...s.getVideoTracks(), ...audio]);
+    CAM.track = s.getVideoTracks()[0];
+    CAM.video.srcObject = CAM.stream; try { await CAM.video.play(); } catch(e){}
+    camCaps(); if (!CAM.hw) CAM.useHw = false;
+    CAM.lens = nk; $('#selCam').value = nid;
+    CAM.z = 1; camSet(1, .5, .5);
+  } catch(e){ toast('Cambio obiettivo non riuscito'); }
+  finally { CAM.lensBusy = false; for (const b of $('#camLenti').children) b.disabled = false; camLensUI(); camBroadcast(true); }
 }
 
 function camHwApply(z){
@@ -498,7 +560,7 @@ function camFrame(){
     const cx = clamp(CAM.cx, h, 1 - h), cy = clamp(CAM.cy, h, 1 - h);
     ctx.drawImage(v, cx * vw - sw / 2, cy * vh - sh / 2, sw, sh, 0, 0, W, H);
   }
-  const zs = fmtZ(CAM.z); if (zs !== CAM.shownZ){ CAM.shownZ = zs; $('#camZ').textContent = zs; }
+  const cb = camBase(), zs = zLabel(CAM.z, cb.base, cb.tele); if (zs !== CAM.shownZ){ CAM.shownZ = zs; $('#camZ').textContent = zs; }
   const rz = Math.log(Math.max(.1, CAM.z)) * 160;
   $('#camRuler').style.backgroundPosition = `${-rz}px 100%, ${-rz}px 100%`;
   setMini($('#camMini'), $('#camMiniR'), CAM.useHw ? 1 : Math.max(1, CAM.z), CAM.useHw ? .5 : CAM.cx, CAM.useHw ? .5 : CAM.cy, CAM.ar);
@@ -630,6 +692,7 @@ function camOnData(d, conn){
   else if (d.t === 'hello'){ camSend(conn, camState()); camSendClips(conn); }
   else if (d.t === 'video') camCall(conn.peer);
   else if (d.t === 'get') camQueueClip(conn, String(d.id));
+  else if (d.t === 'lens') camSetLens(String(d.k));
   else if (d.t === 'cancel'){
     const id = String(d.id);
     CAM.txQ = CAM.txQ.filter(j => !(j.conn === conn && j.c.id === id));
@@ -673,7 +736,8 @@ async function camTxLoop(){
 function camState(){
   const [a, b] = camLimits();
   return { t:'state', z:+CAM.tz.toFixed(3), cx:+CAM.tcx.toFixed(4), cy:+CAM.tcy.toFixed(4), zmin:a, zmax:b, hw:CAM.useHw,
-    rec:!!CAM.rec, el:CAM.rec ? (performance.now() - CAM.recStart) / 1000 : 0, clips:CAM.clips.length, ar:+CAM.ar.toFixed(4) };
+    rec:!!CAM.rec, el:CAM.rec ? (performance.now() - CAM.recStart) / 1000 : 0, clips:CAM.clips.length, ar:+CAM.ar.toFixed(4),
+    lens:CAM.lens, lenses:CAM.lenses.map(({ k, f, label }) => ({ k, f, label })) };
 }
 function camSend(c, s){ if (c && c.open) try { c.send(s); } catch(e){} }
 function camBroadcast(force){
@@ -795,7 +859,9 @@ function remOnData(d){
   if (d.t === 'clips') return remSetClips(d.list);
   if (d.t === 'clipStart' || d.t === 'chunk' || d.t === 'clipEnd' || d.t === 'clipErr') return remRx(d);
   if (d.t !== 'state') return;
-  const s = { z:num(d.z, 1), cx:num(d.cx, .5), cy:num(d.cy, .5), zmin:num(d.zmin, 1), zmax:num(d.zmax, 5), hw:!!d.hw, rec:!!d.rec, el:num(d.el, 0), clips:num(d.clips, 0), ar:clamp(num(d.ar, 16/9), .3, 4) };
+  const s = { z:num(d.z, 1), cx:num(d.cx, .5), cy:num(d.cy, .5), zmin:num(d.zmin, 1), zmax:num(d.zmax, 5), hw:!!d.hw, rec:!!d.rec, el:num(d.el, 0), clips:num(d.clips, 0), ar:clamp(num(d.ar, 16/9), .3, 4),
+    lens:typeof d.lens === 'string' ? d.lens.slice(0, 4) : '',
+    lenses:Array.isArray(d.lenses) ? d.lenses.slice(0, 4).filter(l => l && ['uw', 'w', 't'].includes(l.k)).map(l => ({ k:l.k, f:num(l.f, 1), label:String(l.label || '').slice(0, 6) })) : [] };
   REM.st = s; REM.elAt = performance.now();
   if (performance.now() - REM.lastIn > 900){ REM.z = s.z; REM.cx = s.cx; REM.cy = s.cy; }
   if (s.ar !== REM.ar){ REM.ar = s.ar; remFit(); }
@@ -922,7 +988,10 @@ function remFit(){
 const remRO = new ResizeObserver(remFit); remRO.observe(document.querySelector('.pvWrap'));
 function remUI(){
   const s = REM.st || { rec:false, el:0, ar:16/9, hw:false };
-  $('#remZ').textContent = fmtZ(REM.z); $('#dZ').textContent = fmtZ(REM.z);
+  const lens = (s.lenses || []).find(l => l.k === s.lens), base = lens && lens.f ? lens.f : 1, tele = !!(lens && lens.k === 't');
+  $('#remZ').textContent = zLabel(REM.z, base, tele); $('#dZ').textContent = zLabel(REM.z, base, tele);
+  mkLenses($('#remLenti'), (s.lenses || []).map(({ k, label }) => ({ k, label })), s.lens, k => { if (REM.conn && REM.conn.open) REM.conn.send({ t:'lens', k }); });
+  labelPresets($('#remPresets'), base, tele);
   markPresets($('#remPresets'), REM.z);
   $('#ghieraRot').setAttribute('transform', `rotate(${(Math.log(REM.z) / ZK * 180 / Math.PI).toFixed(2)} 160 160)`);
   setMini($('#remMini'), $('#remMiniR'), s.hw ? 1 : REM.z, s.hw ? .5 : REM.cx, s.hw ? .5 : REM.cy, s.ar);
