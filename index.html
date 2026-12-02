@@ -177,6 +177,10 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--azzurro);outli
 button.dato{text-align:left;color:#fff;cursor:pointer}
 button.dato:active{background:rgba(255,255,255,.18)}
 .dato .vai{display:block;font:12px var(--mono);color:#fff;opacity:.85;margin-top:2px}
+#remCfg{position:absolute;inset:0;z-index:8;background:rgba(27,31,42,.6);display:flex;justify-content:flex-end}
+#remCfg .campo{padding:14px 0}
+#remCfg .hint{padding:0;margin-top:12px}
+#remCfg .campo select{min-height:44px}
 #remClips{position:absolute;inset:0;z-index:8;background:rgba(27,31,42,.6);display:flex;justify-content:flex-end}
 .pan{width:min(560px,100%);height:100%;background:var(--carta);color:var(--grafite);display:flex;flex-direction:column;border-left:1.5px solid var(--grafite)}
 .pan header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(var(--st) + 16px) 20px 8px}
@@ -264,6 +268,8 @@ button.dato:active{background:rgba(255,255,255,.18)}
     <p class="hint">I video restano in memoria finché la pagina è aperta: salvali prima di chiuderla o ricaricarla. "Salva" apre il menu Condividi di iOS, dove puoi scegliere "Salva video" per metterli in Foto.</p>
     <h3>Impostazioni</h3>
     <label class="campo">Fotocamera <select id="selCam"><option value="">Posteriore (predefinita)</option></select></label>
+    <label class="campo">Risoluzione <select id="selRes"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="2160">4K (sperimentale)</option></select></label>
+    <label class="campo">Frame rate <select id="selFps"><option value="30" selected>30 fps</option><option value="60">60 fps</option></select></label>
     <label class="campo">Registra audio <input type="checkbox" id="chkMic" checked></label>
     <label class="campo" id="rowHw" hidden>Zoom ottico (sensore) <input type="checkbox" id="chkHw"></label>
     <label class="campo">Fluidità zoom <input type="range" id="rngSmooth" min="0.05" max="0.6" step="0.01" value="0.18"></label>
@@ -292,6 +298,7 @@ button.dato:active{background:rgba(255,255,255,.18)}
         <h1 class="titolo">Telecomando</h1>
         <span class="sp"></span>
         <span class="chip" id="remStato"><i></i><span id="remStatoT">Collegamento…</span></span>
+        <button class="link" id="remCfgBtn">Impostazioni</button>
         <button class="link" id="remCambia">Cambia</button>
       </div>
       <div class="pvWrap">
@@ -341,6 +348,20 @@ button.dato:active{background:rgba(255,255,255,.18)}
         <button class="btn pieno" id="rcSalva" hidden>Salva</button>
         <span id="rcStato"></span>
       </footer>
+    </div>
+  </div>
+  <div id="remCfg" class="lato" hidden>
+    <div class="pan">
+      <header><h2 class="titolo">Fotocamera iPhone</h2><button class="btn" id="rfX">Chiudi</button></header>
+      <p class="tot" id="rfAct"></p>
+      <div class="lista">
+        <label class="campo">Risoluzione <select id="rfRes"><option value="720">720p</option><option value="1080">1080p</option><option value="2160">4K (sperimentale)</option></select></label>
+        <label class="campo">Frame rate <select id="rfFps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+        <label class="campo">Registra audio <input type="checkbox" id="rfMic"></label>
+        <label class="campo" id="rfHwRow">Zoom ottico (sensore) <input type="checkbox" id="rfHw"></label>
+        <label class="campo">Fluidità zoom <input type="range" id="rfSmooth" min="0.05" max="0.6" step="0.01"></label>
+        <p class="hint">Risoluzione, frame rate e audio si cambiano solo a registrazione ferma: l'iPhone riavvia la fotocamera per un istante. Se l'iPhone non supporta un valore, usa il più vicino: lo vedi in “In uso”. Esposizione, messa a fuoco, flash e stabilizzazione non sono controllabili da Safari.</p>
+      </div>
     </div>
   </div>
   <div id="remPlayer" hidden>
@@ -430,6 +451,8 @@ async function camStart(){
   show('vCam'); CAM.active = true; keepAwake();
   CAM.video = $('#camVideo'); CAM.canvas = $('#camCanvas'); CAM.ctx = CAM.canvas.getContext('2d');
   CAM.smooth = clamp(num(store.get('zr_smooth'), .18), .05, .6); $('#rngSmooth').value = CAM.smooth;
+  if (RES[store.get('zr_res')]) $('#selRes').value = store.get('zr_res');
+  if (['30', '60'].includes(store.get('zr_fps'))) $('#selFps').value = store.get('zr_fps');
   const ok = await camOpenStream();
   if (!ok) return;
   if (!CAM.peer) camPeerStart();
@@ -447,13 +470,22 @@ function camFail(e){
   return false;
 }
 
+const RES = { '720':[1280, 720], '1080':[1920, 1080], '2160':[3840, 2160] };
+function camVideoC(devId){
+  const r = RES[$('#selRes').value] || RES['1080'], fps = num($('#selFps').value, 30);
+  const v = { width:{ ideal:r[0] }, height:{ ideal:r[1] }, frameRate:{ ideal:fps } };
+  if (devId) v.deviceId = { exact:devId }; else v.facingMode = { ideal:'environment' };
+  return v;
+}
+function camActual(){
+  try { const st = CAM.track.getSettings(); return { w:st.width || 0, h:st.height || 0, fps:Math.round(st.frameRate || 0) }; } catch(e){ return { w:0, h:0, fps:0 }; }
+}
 async function camOpenStream(){
   $('#camErr').hidden = true;
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camFail(null);
   if (CAM.stream) CAM.stream.getTracks().forEach(t => t.stop());
   const devId = $('#selCam').value;
-  const v = { width:{ ideal:1920 }, height:{ ideal:1080 }, frameRate:{ ideal:30 } };
-  if (devId) v.deviceId = { exact:devId }; else v.facingMode = { ideal:'environment' };
+  const v = camVideoC(devId);
   const wantMic = $('#chkMic').checked;
   try { CAM.stream = await navigator.mediaDevices.getUserMedia({ video:v, audio:wantMic }); }
   catch(e){
@@ -477,7 +509,7 @@ function camCaps(){
   $('#rowHw').hidden = !CAM.hw;
   if (!CAM.hw){ CAM.useHw = false; $('#chkHw').checked = false; }
   CAM.hwVal = null;
-  $('#camInfo').textContent = 'Zoom ottico: ' + (CAM.hw ? `disponibile (${CAM.hw.min}–${CAM.hw.max}×)` : 'non esposto dal browser, uso lo zoom digitale (max 5×)') + '. Obiettivi riconosciuti: ' + (CAM.lenses.length ? CAM.lenses.map(l => l.label).join(', ') : 'nessuno oltre a quello predefinito') + '.';
+  $('#camInfo').textContent = 'Zoom ottico: ' + (CAM.hw ? `disponibile (${CAM.hw.min}–${CAM.hw.max}×)` : 'non esposto dal browser, uso lo zoom digitale (max 5×)') + '. In uso: ' + (() => { const a = camActual(); return a.w ? `${a.w}×${a.h} · ${a.fps} fps` : 'n.d.'; })() + '. Obiettivi riconosciuti: ' + (CAM.lenses.length ? CAM.lenses.map(l => l.label).join(', ') : 'nessuno oltre a quello predefinito') + '.';
 }
 
 async function camListDevices(){
@@ -511,8 +543,7 @@ async function camSetLens(k){
   if (!L || CAM.lensBusy || k === CAM.lens || !CAM.stream) return;
   CAM.lensBusy = true; for (const b of $('#camLenti').children) b.disabled = true;
   try {
-    const v = { width:{ ideal:1920 }, height:{ ideal:1080 }, frameRate:{ ideal:30 } };
-    if (L.id) v.deviceId = { exact:L.id }; else v.facingMode = { ideal:'environment' };
+    const v = camVideoC(L.id);
     const audio = CAM.stream.getAudioTracks();
     if (CAM.track) CAM.track.stop();
     let s, nk = L.k, nid = L.id;
@@ -546,7 +577,7 @@ function camFrame(){
   requestAnimationFrame(camFrame);
   const v = CAM.video, vw = v.videoWidth, vh = v.videoHeight;
   if (!vw || !vh) return;
-  const sc = Math.min(1, 1920 / Math.max(vw, vh));
+  const sc = Math.min(1, ($('#selRes').value === '2160' ? 3840 : 1920) / Math.max(vw, vh));
   const W = Math.round(vw * sc), H = Math.round(vh * sc), c = CAM.canvas;
   if (c.width !== W || c.height !== H){ c.width = W; c.height = H; }
   CAM.ar = vw / vh;
@@ -579,7 +610,7 @@ function camCanvasStream(){ if (!CAM.cs) CAM.cs = CAM.canvas.captureStream(30); 
 function camRecUI(){
   const on = !!CAM.rec;
   $('#camBtnRec').classList.toggle('on', on); $('#camBtnRec').setAttribute('aria-label', on ? 'Ferma' : 'Registra');
-  $('#camRecChip').hidden = !on; $('#chkHw').disabled = on; $('#selCam').disabled = on; $('#chkMic').disabled = on;
+  $('#camRecChip').hidden = !on; $('#chkHw').disabled = on; $('#selCam').disabled = on; $('#chkMic').disabled = on; $('#selRes').disabled = on; $('#selFps').disabled = on;
 }
 function camRecStart(){
   if (CAM.rec || !CAM.stream) return;
@@ -587,7 +618,8 @@ function camRecStart(){
   const tracks = [...camCanvasStream().getVideoTracks(), ...CAM.stream.getAudioTracks()];
   const ms = new MediaStream(tracks), mime = pickMime();
   let r;
-  try { r = new MediaRecorder(ms, mime ? { mimeType:mime, videoBitsPerSecond:12e6 } : { videoBitsPerSecond:12e6 }); }
+  const bps = { '720':6e6, '1080':12e6, '2160':30e6 }[$('#selRes').value] || 12e6;
+  try { r = new MediaRecorder(ms, mime ? { mimeType:mime, videoBitsPerSecond:bps } : { videoBitsPerSecond:bps }); }
   catch(e){ try { r = new MediaRecorder(ms); } catch(e2){ toast('Impossibile avviare la registrazione'); return; } }
   const chunks = [], start = performance.now(), when = new Date();
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -693,11 +725,25 @@ function camOnData(d, conn){
   else if (d.t === 'video') camCall(conn.peer);
   else if (d.t === 'get') camQueueClip(conn, String(d.id));
   else if (d.t === 'lens') camSetLens(String(d.k));
+  else if (d.t === 'cfg') camApplyCfg(d.p || {}, conn);
   else if (d.t === 'cancel'){
     const id = String(d.id);
     CAM.txQ = CAM.txQ.filter(j => !(j.conn === conn && j.c.id === id));
     if (CAM.tx && CAM.tx.id === id && CAM.tx.conn === conn) CAM.tx.stop = true;
   }
+}
+
+/* impostazioni dal telecomando */
+function camApplyCfg(p, conn){
+  const heavy = ('res' in p) || ('fps' in p) || ('mic' in p);
+  if (heavy && CAM.rec){ camSend(conn, { t:'msg', m:'Ferma la registrazione per cambiare risoluzione, frame rate o audio.' }); return; }
+  const set = (el, prop, val, ev) => { if (el[prop] !== val){ el[prop] = val; el.dispatchEvent(new Event(ev)); } };
+  if ('res' in p && RES[String(p.res)]) set($('#selRes'), 'value', String(p.res), 'change');
+  if ('fps' in p && ['30', '60'].includes(String(p.fps))) set($('#selFps'), 'value', String(p.fps), 'change');
+  if ('mic' in p) set($('#chkMic'), 'checked', !!p.mic, 'change');
+  if ('hw' in p && CAM.hw && !CAM.rec) set($('#chkHw'), 'checked', !!p.hw, 'change');
+  if ('smooth' in p){ const v = clamp(num(p.smooth, .18), .05, .6); set($('#rngSmooth'), 'value', String(v), 'input'); }
+  setTimeout(() => camBroadcast(true), 600);
 }
 
 /* elenco clip e copia verso il telecomando */
@@ -737,7 +783,8 @@ function camState(){
   const [a, b] = camLimits();
   return { t:'state', z:+CAM.tz.toFixed(3), cx:+CAM.tcx.toFixed(4), cy:+CAM.tcy.toFixed(4), zmin:a, zmax:b, hw:CAM.useHw,
     rec:!!CAM.rec, el:CAM.rec ? (performance.now() - CAM.recStart) / 1000 : 0, clips:CAM.clips.length, ar:+CAM.ar.toFixed(4),
-    lens:CAM.lens, lenses:CAM.lenses.map(({ k, f, label }) => ({ k, f, label })) };
+    lens:CAM.lens, lenses:CAM.lenses.map(({ k, f, label }) => ({ k, f, label })),
+    cfg:{ res:$('#selRes').value, fps:$('#selFps').value, mic:$('#chkMic').checked, hwAvail:!!CAM.hw, hwOn:CAM.useHw, smooth:CAM.smooth, act:CAM.track ? camActual() : null } };
 }
 function camSend(c, s){ if (c && c.open) try { c.send(s); } catch(e){} }
 function camBroadcast(force){
@@ -783,6 +830,8 @@ function camBroadcast(force){
   $('#camSheetX').addEventListener('click', () => { $('#camSheet').hidden = true; });
   $('#selCam').addEventListener('change', camOpenStream);
   $('#chkMic').addEventListener('change', camOpenStream);
+  $('#selRes').addEventListener('change', () => { store.set('zr_res', $('#selRes').value); camOpenStream(); });
+  $('#selFps').addEventListener('change', () => { store.set('zr_fps', $('#selFps').value); camOpenStream(); });
   $('#chkHw').addEventListener('change', e => {
     CAM.useHw = e.target.checked && !!CAM.hw;
     if (!CAM.useHw && CAM.hw && CAM.track){ CAM.track.applyConstraints({ advanced:[{ zoom:CAM.hw.min }] }).catch(() => {}); CAM.hwVal = null; }
@@ -857,10 +906,13 @@ function remConnect(){
 function remOnData(d){
   if (!d || typeof d !== 'object') return;
   if (d.t === 'clips') return remSetClips(d.list);
+  if (d.t === 'msg'){ toast(String(d.m || '').slice(0, 140)); return; }
   if (d.t === 'clipStart' || d.t === 'chunk' || d.t === 'clipEnd' || d.t === 'clipErr') return remRx(d);
   if (d.t !== 'state') return;
   const s = { z:num(d.z, 1), cx:num(d.cx, .5), cy:num(d.cy, .5), zmin:num(d.zmin, 1), zmax:num(d.zmax, 5), hw:!!d.hw, rec:!!d.rec, el:num(d.el, 0), clips:num(d.clips, 0), ar:clamp(num(d.ar, 16/9), .3, 4),
     lens:typeof d.lens === 'string' ? d.lens.slice(0, 4) : '',
+    cfg:d.cfg && typeof d.cfg === 'object' ? { res:String(d.cfg.res), fps:String(d.cfg.fps), mic:!!d.cfg.mic, hwAvail:!!d.cfg.hwAvail, hwOn:!!d.cfg.hwOn, smooth:num(d.cfg.smooth, .18),
+      act:d.cfg.act ? { w:num(d.cfg.act.w, 0), h:num(d.cfg.act.h, 0), fps:num(d.cfg.act.fps, 0) } : null } : null,
     lenses:Array.isArray(d.lenses) ? d.lenses.slice(0, 4).filter(l => l && ['uw', 'w', 't'].includes(l.k)).map(l => ({ k:l.k, f:num(l.f, 1), label:String(l.label || '').slice(0, 6) })) : [] };
   REM.st = s; REM.elAt = performance.now();
   if (performance.now() - REM.lastIn > 900){ REM.z = s.z; REM.cx = s.cx; REM.cy = s.cy; }
@@ -979,6 +1031,17 @@ function remOpenPlayer(id){
   const v = $('#rpVideo'); v.src = f.url; $('#rpNome').textContent = f.name; $('#remPlayer').hidden = false; $('#remPlayer').dataset.id = id;
   v.play().catch(() => {});
 }
+function remCfgUI(){
+  const c = REM.st && REM.st.cfg; if (!c) return;
+  const busy = REM.st.rec, act = document.activeElement;
+  const put = (el, prop, v) => { if (el !== act) el[prop] = v; };
+  put($('#rfRes'), 'value', c.res); put($('#rfFps'), 'value', c.fps); put($('#rfMic'), 'checked', c.mic);
+  put($('#rfHw'), 'checked', c.hwOn); put($('#rfSmooth'), 'value', String(c.smooth));
+  $('#rfHwRow').hidden = !c.hwAvail;
+  for (const id of ['#rfRes', '#rfFps', '#rfMic', '#rfHw']) $(id).disabled = busy;
+  $('#rfAct').textContent = 'In uso: ' + (c.act && c.act.w ? `${c.act.w}×${c.act.h} · ${c.act.fps} fps` : 'n.d.') + (busy ? ' · in registrazione' : '');
+}
+function remCfg(p){ if (REM.conn && REM.conn.open) REM.conn.send({ t:'cfg', p }); }
 function remFit(){
   const wrap = document.querySelector('.pvWrap'), pv = $('#remPv'), r = wrap.getBoundingClientRect(), ar = REM.ar || 16/9;
   if (!r.width || !r.height) return;
@@ -992,6 +1055,7 @@ function remUI(){
   $('#remZ').textContent = zLabel(REM.z, base, tele); $('#dZ').textContent = zLabel(REM.z, base, tele);
   mkLenses($('#remLenti'), (s.lenses || []).map(({ k, label }) => ({ k, label })), s.lens, k => { if (REM.conn && REM.conn.open) REM.conn.send({ t:'lens', k }); });
   labelPresets($('#remPresets'), base, tele);
+  remCfgUI();
   markPresets($('#remPresets'), REM.z);
   $('#ghieraRot').setAttribute('transform', `rotate(${(Math.log(REM.z) / ZK * 180 / Math.PI).toFixed(2)} 160 160)`);
   setMini($('#remMini'), $('#remMiniR'), s.hw ? 1 : REM.z, s.hw ? .5 : REM.cx, s.hw ? .5 : REM.cy, s.ar);
@@ -1039,6 +1103,14 @@ function remSendZoom(){ if (REM.conn && REM.conn.open) try { REM.conn.send({ t:'
   $('#remCambia').addEventListener('click', () => { $('#remMain').hidden = true; $('#remCode').hidden = false; remCodeStatus('Inserisci il nuovo codice.'); $('#btnCollega').disabled = REM.digits.length !== 4; });
   mkPresets($('#remPresets'), z => remSet(z));
   $('#remReset').addEventListener('click', () => remSet(1, .5, .5));
+  $('#remCfgBtn').addEventListener('click', () => { $('#remCfg').hidden = false; remCfgUI(); });
+  $('#rfX').addEventListener('click', () => { $('#remCfg').hidden = true; });
+  $('#remCfg').addEventListener('click', e => { if (e.target.id === 'remCfg') $('#remCfg').hidden = true; });
+  $('#rfRes').addEventListener('change', e => remCfg({ res:e.target.value }));
+  $('#rfFps').addEventListener('change', e => remCfg({ fps:e.target.value }));
+  $('#rfMic').addEventListener('change', e => remCfg({ mic:e.target.checked }));
+  $('#rfHw').addEventListener('change', e => remCfg({ hw:e.target.checked }));
+  $('#rfSmooth').addEventListener('change', e => remCfg({ smooth:num(e.target.value, .18) }));
   $('#dClipBtn').addEventListener('click', () => { $('#remClips').hidden = false; remRenderClips(); });
   $('#rcX').addEventListener('click', () => { $('#remClips').hidden = true; });
   $('#remClips').addEventListener('click', e => { if (e.target.id === 'remClips') $('#remClips').hidden = true; });
