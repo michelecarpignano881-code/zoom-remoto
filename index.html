@@ -168,6 +168,38 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--azzurro);outli
   .dato b{font-size:20px}
   .intest h1{font-size:22px}
 }
+/* clip sul telecomando */
+button.dato{text-align:left;color:#fff;cursor:pointer}
+button.dato:active{background:rgba(255,255,255,.18)}
+.dato .vai{display:block;font:12px var(--mono);color:#fff;opacity:.85;margin-top:2px}
+#remClips{position:absolute;inset:0;z-index:8;background:rgba(27,31,42,.6);display:flex;justify-content:flex-end}
+.pan{width:min(560px,100%);height:100%;background:var(--carta);color:var(--grafite);display:flex;flex-direction:column;border-left:1.5px solid var(--grafite)}
+.pan header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(var(--st) + 16px) 20px 8px}
+.pan h2{font-size:26px}
+.pan .hint{padding:0 20px 10px;margin:0}
+.lista{flex:1;overflow-y:auto;padding:0 20px 12px;display:flex;flex-direction:column;gap:10px}
+.rclip{display:grid;grid-template-columns:36px 104px minmax(0,1fr);gap:12px;align-items:center;background:#fff;border:1.5px solid var(--grafite);padding:10px;cursor:pointer}
+.rclip.sel{box-shadow:inset 0 0 0 3px var(--blu)}
+.rclip input{width:26px;height:26px;accent-color:var(--blu);margin:0}
+.rclip .th{width:104px;aspect-ratio:16/9;background:var(--grafite);object-fit:cover;display:block}
+.thw{position:relative;width:104px}
+.thw .dur{position:absolute;right:4px;bottom:4px;background:rgba(27,31,42,.85);color:#fff;font:700 11px/1 var(--mono);padding:3px 5px}
+.tot{font:700 13px var(--mono);color:var(--blu);margin:0}
+.pan .tot{padding:0 20px 6px}
+.rclip .nm{font:13px var(--mono);overflow-wrap:anywhere}
+.rclip .mt{font:12px var(--mono);color:var(--grigio)}
+.rclip .az{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.rclip .az button{min-height:40px;padding:0 12px;border:1.5px solid var(--grafite);font:700 12px var(--mono)}
+.rclip .az .pieno{background:var(--blu);color:#fff;border-color:var(--blu)}
+.rclip .bar{height:4px;background:rgba(27,31,42,.12);margin-top:6px}
+.rclip .bar i{display:block;height:100%;width:0;background:var(--blu)}
+.pan footer{padding:12px 20px calc(var(--sb) + 16px);border-top:1.5px solid var(--grafite);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pan footer .btn:disabled{opacity:.4}
+#rcStato{font:12px/1.4 var(--mono);color:var(--grigio);flex-basis:100%}
+#remPlayer{position:absolute;inset:0;z-index:9;background:rgba(27,31,42,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
+#remPlayer video{max-width:100%;max-height:70vh;background:#000}
+#remPlayer .nm{font:13px var(--mono)}
+#rpX{color:#fff}
 #toast{position:fixed;left:50%;bottom:calc(var(--sb) + 24px);transform:translateX(-50%);z-index:20;max-width:calc(100% - 32px);background:var(--carta);color:var(--grafite);border:1.5px solid var(--grafite);padding:10px 14px;font:13px/1.4 var(--mono);display:none}
 #toast.on{display:block}
 </style>
@@ -221,6 +253,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--azzurro);outli
   </div>
   <div class="sheet" id="camSheet" hidden>
     <header><h2 class="titolo">Video</h2><button class="btn" id="camSheetX">Chiudi</button></header>
+    <p class="tot" id="camTot"></p>
     <div id="camClips"></div>
     <p class="hint">I video restano in memoria finché la pagina è aperta: salvali prima di chiuderla o ricaricarla. "Salva" apre il menu Condividi di iOS, dove puoi scegliere "Salva video" per metterli in Foto.</p>
     <h3>Impostazioni</h3>
@@ -269,7 +302,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--azzurro);outli
       <div class="dati">
         <div class="dato"><small>ZOOM</small><b id="dZ">1,0×</b></div>
         <div class="dato"><small>DURATA</small><b id="dT">00:00</b></div>
-        <div class="dato"><small>CLIP SU IPHONE</small><b id="dN">0</b></div>
+        <button class="dato" id="dClipBtn"><small>CLIP SU IPHONE</small><b id="dN">0</b><span class="vai">Vedi e scarica ›</span></button>
       </div>
     </div>
     <div class="colB">
@@ -289,6 +322,25 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--azzurro);outli
       <button class="btnReset" id="remReset">RESET 1×</button>
     </div>
   </div>
+  <div id="remClips" hidden>
+    <div class="pan">
+      <header><h2 class="titolo">Clip sull'iPhone</h2><button class="btn" id="rcX">Chiudi</button></header>
+      <p class="tot" id="rcTot"></p>
+      <p class="hint">Tocca una clip per selezionarla. "Scarica" la copia dall'iPhone a questo dispositivo; poi "Salva" apre il menu Condividi, dove scegli "Salva video". Le clip grandi richiedono qualche decina di secondi.</p>
+      <div class="lista" id="rcLista"></div>
+      <footer>
+        <button class="btn" id="rcTutte">Seleziona tutte</button>
+        <button class="btn pieno" id="rcScarica" disabled>Scarica selezionate</button>
+        <button class="btn pieno" id="rcSalva" hidden>Salva</button>
+        <span id="rcStato"></span>
+      </footer>
+    </div>
+  </div>
+  <div id="remPlayer" hidden>
+    <video id="rpVideo" controls playsinline></video>
+    <div class="nm" id="rpNome"></div>
+    <div><button class="btn bianco" id="rpSalva">Salva</button> <button class="btn" id="rpX">Chiudi</button></div>
+  </div>
 </section>
 
 <div id="toast" role="status"></div>
@@ -304,6 +356,7 @@ const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => { if (v === null || v === undefined || v === '') return d; const n = Number(v); return Number.isFinite(n) ? n : d; };
 const fmtZ = z => z.toFixed(1).replace('.', ',') + '×';
+const fmtD = s => fmtT(Math.round(num(s, 0)));
 const fmtT = s => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch(e){} } };
 const NET_ERR = ['network', 'server-error', 'socket-error', 'socket-closed'];
@@ -342,7 +395,7 @@ function setMini(box, rect, z, cx, cy, ar){
 const CAM = { active:false, stream:null, track:null, video:null, canvas:null, ctx:null, hw:null, useHw:false,
   z:1, tz:1, cx:.5, cy:.5, tcx:.5, tcy:.5, smooth:.18, rec:null, recStart:0, clips:[], cs:null,
   peer:null, code:'', conns:new Set(), calls:new Map(), lastBc:0, lastSent:'', hwBusy:false, hwLast:0, hwVal:null,
-  shownZ:'', shownT:'', ar:9/16 };
+  shownZ:'', shownT:'', ar:9/16, clipSeq:0, txQ:[], txBusy:false, tx:null };
 
 function camLimits(){ return (CAM.useHw && CAM.hw) ? [CAM.hw.min, Math.min(CAM.hw.max, 10)] : [1, 5]; }
 function camSet(z, cx, cy){
@@ -478,40 +531,51 @@ function camRecStart(){
   r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   r.onstop = () => {
     const type = (r.mimeType || mime || 'video/mp4').split(';')[0];
-    camAddClip(new Blob(chunks, { type }), type, (performance.now() - start) / 1000, when);
+    camAddClip(new Blob(chunks, { type }), type, (performance.now() - start) / 1000, when, r._thumb || '');
   };
   r.start(1000);
   CAM.rec = r; CAM.recStart = start; CAM.shownT = '';
   camRecUI(); camBroadcast(true);
 }
+function camThumb(){
+  try {
+    const c = CAM.canvas; if (!c.width) return '';
+    const w = 240, h = Math.round(240 * c.height / c.width), t = document.createElement('canvas');
+    t.width = w; t.height = h; t.getContext('2d').drawImage(c, 0, 0, w, h);
+    return t.toDataURL('image/jpeg', .6);
+  } catch(e){ return ''; }
+}
 function camRecStop(){
   if (!CAM.rec) return;
+  CAM.rec._thumb = camThumb();
   try { if (CAM.rec.state !== 'inactive') CAM.rec.stop(); } catch(e){}
   CAM.rec = null; camRecUI(); camBroadcast(true);
 }
 function camRecToggle(on){ if (on === undefined) on = !CAM.rec; on ? camRecStart() : camRecStop(); }
 
-function camAddClip(blob, type, dur, when){
+function camAddClip(blob, type, dur, when, thumb){
   if (!blob.size){ toast('Registrazione vuota: riprova'); return; }
   const p = n => String(n).padStart(2, '0');
   const ext = type.includes('mp4') ? 'mp4' : 'webm';
   const name = `CarpiLab_zoom_${when.getFullYear()}${p(when.getMonth() + 1)}${p(when.getDate())}_${p(when.getHours())}${p(when.getMinutes())}${p(when.getSeconds())}.${ext}`;
-  CAM.clips.unshift({ blob, type, dur, name, url:URL.createObjectURL(blob) });
-  camRenderClips(); camBroadcast(true);
+  const id = 'c' + (++CAM.clipSeq) + '-' + Date.now().toString(36);
+  CAM.clips.unshift({ id, blob, type, dur, name, thumb, url:URL.createObjectURL(blob) });
+  camRenderClips(); camBroadcast(true); camSendClips();
   toast('Video pronto: tocca CLIP per salvarlo');
 }
 function camRenderClips(){
   $('#camClipN').textContent = CAM.clips.length;
+  $('#camTot').textContent = CAM.clips.length ? `${CAM.clips.length} clip · durata totale ${fmtD(CAM.clips.reduce((a, c) => a + c.dur, 0))}` : '';
   const box = $('#camClips'); box.textContent = '';
   if (!CAM.clips.length){ const p = document.createElement('p'); p.className = 'vuoto'; p.textContent = 'Nessun video registrato.'; box.appendChild(p); return; }
   CAM.clips.forEach((c, i) => {
     const d = document.createElement('div'); d.className = 'clip';
     const n = document.createElement('div'); n.className = 'nome'; n.textContent = c.name;
-    const m = document.createElement('div'); m.className = 'meta'; m.textContent = fmtT(c.dur) + ' · ' + (c.blob.size / 1048576).toFixed(1).replace('.', ',') + ' MB';
+    const m = document.createElement('div'); m.className = 'meta'; m.textContent = 'Durata ' + fmtD(c.dur) + ' · ' + (c.blob.size / 1048576).toFixed(1).replace('.', ',') + ' MB';
     const a = document.createElement('div'); a.className = 'azioni';
     const bS = document.createElement('button'); bS.className = 'salva'; bS.textContent = 'Salva'; bS.onclick = () => camSaveClip(c);
     const bD = document.createElement('button'); bD.textContent = 'Scarica'; bD.onclick = () => camDownload(c);
-    const bX = document.createElement('button'); bX.textContent = 'Elimina'; bX.onclick = () => { if (bX.dataset.ok){ URL.revokeObjectURL(c.url); CAM.clips.splice(i, 1); camRenderClips(); camBroadcast(true); } else { bX.dataset.ok = 1; bX.textContent = 'Conferma'; } };
+    const bX = document.createElement('button'); bX.textContent = 'Elimina'; bX.onclick = () => { if (bX.dataset.ok){ URL.revokeObjectURL(c.url); CAM.clips.splice(i, 1); camRenderClips(); camBroadcast(true); camSendClips(); } else { bX.dataset.ok = 1; bX.textContent = 'Conferma'; } };
     a.append(bS, bD, bX); d.append(n, m, a); box.appendChild(d);
   });
 }
@@ -548,7 +612,7 @@ function camOpenPeer(code){
   });
   p.on('disconnected', () => { if (CAM.peer !== p) return; camStatus('Riconnessione…', true); setTimeout(() => { if (!p.destroyed && p.disconnected) try { p.reconnect(); } catch(e){} }, 1500); });
   p.on('connection', conn => {
-    conn.on('open', () => { CAM.conns.add(conn); camStatus(); camSend(conn, camState()); camCall(conn.peer); });
+    conn.on('open', () => { CAM.conns.add(conn); camStatus(); camSend(conn, camState()); camSendClips(conn); camCall(conn.peer); });
     conn.on('data', d => camOnData(d, conn));
     conn.on('close', () => { CAM.conns.delete(conn); const c = CAM.calls.get(conn.peer); if (c){ try { c.close(); } catch(e){} CAM.calls.delete(conn.peer); } camStatus(); });
     conn.on('error', () => {});
@@ -563,8 +627,48 @@ function camOnData(d, conn){
   if (!d || typeof d !== 'object') return;
   if (d.t === 'zoom') camSet(d.z, d.cx, d.cy);
   else if (d.t === 'rec') camRecToggle(!!d.on);
-  else if (d.t === 'hello') camSend(conn, camState());
+  else if (d.t === 'hello'){ camSend(conn, camState()); camSendClips(conn); }
   else if (d.t === 'video') camCall(conn.peer);
+  else if (d.t === 'get') camQueueClip(conn, String(d.id));
+  else if (d.t === 'cancel'){
+    const id = String(d.id);
+    CAM.txQ = CAM.txQ.filter(j => !(j.conn === conn && j.c.id === id));
+    if (CAM.tx && CAM.tx.id === id && CAM.tx.conn === conn) CAM.tx.stop = true;
+  }
+}
+
+/* elenco clip e copia verso il telecomando */
+function camClipList(){ return CAM.clips.slice(0, 60).map(c => ({ id:c.id, name:c.name, dur:+c.dur.toFixed(1), size:c.blob.size, type:c.type, thumb:c.thumb || '' })); }
+function camSendClips(conn){
+  const m = { t:'clips', list:camClipList() };
+  if (conn) camSend(conn, m); else for (const c of CAM.conns) camSend(c, m);
+}
+function camQueueClip(conn, id){
+  const c = CAM.clips.find(x => x.id === id);
+  if (!c){ camSend(conn, { t:'clipErr', id, msg:'clip non trovata' }); return; }
+  CAM.txQ.push({ conn, c });
+  if (!CAM.txBusy) camTxLoop();
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function camTxLoop(){
+  CAM.txBusy = true;
+  while (CAM.txQ.length){
+    const { conn, c } = CAM.txQ.shift();
+    const job = { id:c.id, conn, stop:false }; CAM.tx = job;
+    if (!conn.open) continue;
+    try {
+      conn.send({ t:'clipStart', id:c.id, size:c.blob.size, type:c.type, name:c.name });
+      const CH = 64 * 1024;
+      for (let off = 0, i = 0; off < c.blob.size; off += CH, i++){
+        if (job.stop || !conn.open) break;
+        const buf = await c.blob.slice(off, off + CH).arrayBuffer();
+        while (conn.open && !job.stop && ((conn.dataChannel && conn.dataChannel.bufferedAmount > 2 * 1048576) || (conn.bufferSize || 0) > 16)) await sleep(20);
+        conn.send({ t:'chunk', id:c.id, i, d:buf });
+      }
+      if (conn.open) conn.send(job.stop ? { t:'clipErr', id:c.id, msg:'annullata' } : { t:'clipEnd', id:c.id });
+    } catch(e){ try { conn.send({ t:'clipErr', id:c.id, msg:'errore di invio' }); } catch(e2){} }
+  }
+  CAM.tx = null; CAM.txBusy = false;
 }
 function camState(){
   const [a, b] = camLimits();
@@ -628,7 +732,8 @@ function camBroadcast(force){
 })();
 
 /* ---------------- TELECOMANDO ---------------- */
-const REM = { active:false, peer:null, conn:null, call:null, st:null, z:1, cx:.5, cy:.5, lastIn:0, sendT:0, pend:false, code:'', digits:[], elAt:0, shownT:'' };
+const REM = { active:false, peer:null, conn:null, call:null, st:null, z:1, cx:.5, cy:.5, lastIn:0, sendT:0, pend:false, code:'', digits:[], elAt:0, shownT:'',
+  clips:[], files:new Map(), sel:new Set(), rx:null, q:[], want:new Set(), play:null };
 
 function remStart(){
   show('vRemote'); REM.active = true; keepAwake();
@@ -667,7 +772,7 @@ function remConnect(){
     to = setTimeout(() => { if (!c.open){ remCodeStatus("Nessuna risposta: controlla il codice e che l'iPhone sia sulla schermata Fotocamera.", true); $('#btnCollega').disabled = false; } }, 10000);
     c.on('open', () => { clearTimeout(to); $('#remCode').hidden = true; $('#remMain').hidden = false; remStatus(); c.send({ t:'hello' }); setTimeout(() => { if (!$('#remPv').classList.contains('live') && c.open) c.send({ t:'video' }); }, 5000); });
     c.on('data', remOnData);
-    c.on('close', () => { remStatus('Collegamento chiuso', true); $('#remBtnRec').disabled = true; $('#remPv').classList.remove('live'); });
+    c.on('close', () => { remStatus('Collegamento chiuso', true); $('#remBtnRec').disabled = true; $('#remPv').classList.remove('live'); REM.rx = null; REM.q = []; remRenderClips(); });
     c.on('error', () => {});
   });
   p.on('call', call => {
@@ -686,7 +791,10 @@ function remConnect(){
 }
 
 function remOnData(d){
-  if (!d || typeof d !== 'object' || d.t !== 'state') return;
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'clips') return remSetClips(d.list);
+  if (d.t === 'clipStart' || d.t === 'chunk' || d.t === 'clipEnd' || d.t === 'clipErr') return remRx(d);
+  if (d.t !== 'state') return;
   const s = { z:num(d.z, 1), cx:num(d.cx, .5), cy:num(d.cy, .5), zmin:num(d.zmin, 1), zmax:num(d.zmax, 5), hw:!!d.hw, rec:!!d.rec, el:num(d.el, 0), clips:num(d.clips, 0), ar:clamp(num(d.ar, 16/9), .3, 4) };
   REM.st = s; REM.elAt = performance.now();
   if (performance.now() - REM.lastIn > 900){ REM.z = s.z; REM.cx = s.cx; REM.cy = s.cy; }
@@ -694,6 +802,116 @@ function remOnData(d){
   $('#remBtnRec').disabled = false;
   $('#dN').textContent = s.clips;
   remUI();
+}
+/* clip: elenco, copia e salvataggio */
+const fmtMB = b => (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+const okThumb = t => typeof t === 'string' && t.startsWith('data:image/jpeg;base64,') && t.length < 300000 ? t : '';
+function remSetClips(list){
+  if (!Array.isArray(list)) return;
+  REM.clips = list.slice(0, 60).filter(c => c && typeof c.id === 'string' && c.id.length < 64).map(c => ({
+    id:c.id, name:String(c.name || 'clip').slice(0, 80), dur:num(c.dur, 0), size:num(c.size, 0),
+    type:/^video\/(mp4|webm|quicktime)/.test(String(c.type)) ? String(c.type) : 'video/mp4', thumb:okThumb(c.thumb) }));
+  const ids = new Set(REM.clips.map(c => c.id));
+  for (const id of [...REM.sel]) if (!ids.has(id)) REM.sel.delete(id);
+  $('#dN').textContent = REM.clips.length;
+  remRenderClips();
+}
+function remRx(d){
+  const id = String(d.id), rx = REM.rx;
+  if (d.t === 'clipStart'){ if (rx && rx.id === id){ rx.size = num(d.size, 0); rx.parts = []; rx.got = 0; } return; }
+  if (!rx || rx.id !== id) return;
+  if (d.t === 'chunk'){
+    const b = d.d;
+    const part = b instanceof ArrayBuffer ? b : ArrayBuffer.isView(b) ? b : (b instanceof Blob ? b : null);
+    if (!part) return;
+    rx.parts.push(part); rx.got += part.byteLength !== undefined ? part.byteLength : part.size;
+    remProgress(id, rx.size ? rx.got / rx.size : 0);
+    return;
+  }
+  const c = REM.clips.find(x => x.id === id) || { id, name:'clip.mp4', type:'video/mp4', dur:0 };
+  if (d.t === 'clipEnd'){
+    const blob = new Blob(rx.parts, { type:c.type });
+    REM.files.set(id, { blob, name:c.name, type:c.type, url:URL.createObjectURL(blob) });
+    if (REM.play === id){ REM.play = null; remOpenPlayer(id); }
+  } else {
+    toast('Copia non riuscita: ' + String(d.msg || 'errore').slice(0, 60));
+    REM.want.delete(id); if (REM.play === id) REM.play = null;
+  }
+  REM.rx = null; remRenderClips(); remNext();
+}
+function remFetch(ids){
+  for (const id of ids){ if (!REM.files.has(id) && !REM.q.includes(id) && !(REM.rx && REM.rx.id === id)) REM.q.push(id); }
+  remNext(); remRenderClips();
+}
+function remNext(){
+  if (REM.rx || !REM.q.length || !(REM.conn && REM.conn.open)) return;
+  const id = REM.q.shift();
+  REM.rx = { id, parts:[], got:0, size:0 };
+  REM.conn.send({ t:'get', id });
+}
+function remCancel(id){
+  REM.q = REM.q.filter(x => x !== id); REM.want.delete(id);
+  if (REM.rx && REM.rx.id === id && REM.conn && REM.conn.open) REM.conn.send({ t:'cancel', id });
+  remRenderClips();
+}
+function remProgress(id, f){
+  const row = document.querySelector(`.rclip[data-id="${CSS.escape(id)}"]`); if (!row) return;
+  row.querySelector('.bar i').style.width = Math.round(f * 100) + '%';
+  row.querySelector('.stato').textContent = ' · copia ' + Math.round(f * 100) + '%';
+}
+function remRenderClips(){
+  const box = $('#rcLista'); if (!box) return;
+  box.textContent = '';
+  $('#rcTot').textContent = REM.clips.length ? `${REM.clips.length} clip · durata totale ${fmtD(REM.clips.reduce((a, c) => a + c.dur, 0))}` : '';
+  if (!REM.clips.length){ const p = document.createElement('p'); p.className = 'vuoto'; p.textContent = REM.conn && REM.conn.open ? "Nessuna clip registrata sull'iPhone." : 'Non collegato.'; box.appendChild(p); }
+  for (const c of REM.clips){
+    const row = document.createElement('div'); row.className = 'rclip' + (REM.sel.has(c.id) ? ' sel' : ''); row.dataset.id = c.id;
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = REM.sel.has(c.id); cb.setAttribute('aria-label', 'Seleziona ' + c.name);
+    const im = document.createElement(c.thumb ? 'img' : 'div'); im.className = 'th'; if (c.thumb){ im.src = c.thumb; im.alt = ''; }
+    const thw = document.createElement('div'); thw.className = 'thw'; const du = document.createElement('span'); du.className = 'dur'; du.textContent = fmtD(c.dur); thw.append(im, du);
+    const info = document.createElement('div');
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = c.name;
+    const mt = document.createElement('div'); mt.className = 'mt';
+    const here = REM.files.has(c.id), busy = REM.rx && REM.rx.id === c.id, queued = REM.q.includes(c.id);
+    mt.textContent = 'Durata ' + fmtD(c.dur) + ' · ' + fmtMB(c.size);
+    const st = document.createElement('span'); st.className = 'stato';
+    st.textContent = here ? " · sull'iPad ✓" : busy ? ' · copia ' + (REM.rx.size ? Math.round(REM.rx.got / REM.rx.size * 100) : 0) + '%' : queued ? ' · in coda' : '';
+    mt.appendChild(st);
+    const bar = document.createElement('div'); bar.className = 'bar'; const bi = document.createElement('i'); bi.style.width = here ? '100%' : busy && REM.rx.size ? Math.round(REM.rx.got / REM.rx.size * 100) + '%' : '0'; bar.appendChild(bi);
+    const az = document.createElement('div'); az.className = 'az';
+    const bG = document.createElement('button'); bG.textContent = 'Guarda'; bG.onclick = e => { e.stopPropagation(); if (REM.files.has(c.id)) remOpenPlayer(c.id); else { REM.play = c.id; remFetch([c.id]); } };
+    az.appendChild(bG);
+    if (here){ const bS = document.createElement('button'); bS.className = 'pieno'; bS.textContent = 'Salva'; bS.onclick = e => { e.stopPropagation(); remSave([c.id]); }; az.appendChild(bS); }
+    if (busy || queued){ const bX = document.createElement('button'); bX.textContent = 'Annulla'; bX.onclick = e => { e.stopPropagation(); remCancel(c.id); }; az.appendChild(bX); }
+    info.append(nm, mt, bar, az);
+    row.append(cb, thw, info);
+    row.addEventListener('click', e => { if (e.target.closest('button')) return; if (REM.sel.has(c.id)) REM.sel.delete(c.id); else REM.sel.add(c.id); remRenderClips(); });
+    box.appendChild(row);
+  }
+  const n = REM.sel.size;
+  $('#rcScarica').disabled = !n || !(REM.conn && REM.conn.open);
+  $('#rcScarica').textContent = n ? `Scarica selezionate (${n})` : 'Scarica selezionate';
+  $('#rcTutte').textContent = REM.clips.length && n === REM.clips.length ? 'Deseleziona' : 'Seleziona tutte';
+  const ready = [...REM.want].filter(id => REM.files.has(id));
+  const waiting = [...REM.want].filter(id => !REM.files.has(id)).length;
+  $('#rcSalva').hidden = !ready.length;
+  $('#rcSalva').textContent = `Salva (${ready.length})`;
+  $('#rcStato').textContent = waiting ? `Copia in corso: ${ready.length} di ${REM.want.size} pronte` : ready.length ? `${ready.length} pronte: tocca Salva` : '';
+}
+async function remSave(ids){
+  const fs = ids.map(id => REM.files.get(id)).filter(Boolean);
+  if (!fs.length) return;
+  try {
+    const files = fs.map(f => new File([f.blob], f.name, { type:f.type }));
+    if (navigator.canShare && navigator.canShare({ files })){ await navigator.share({ files }); ids.forEach(id => REM.want.delete(id)); remRenderClips(); return; }
+  } catch(e){ if (e && e.name === 'AbortError') return; }
+  for (const f of fs){ const a = document.createElement('a'); a.href = f.url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await sleep(400); }
+  ids.forEach(id => REM.want.delete(id)); remRenderClips();
+}
+function remOpenPlayer(id){
+  const f = REM.files.get(id); if (!f) return;
+  const v = $('#rpVideo'); v.src = f.url; $('#rpNome').textContent = f.name; $('#remPlayer').hidden = false; $('#remPlayer').dataset.id = id;
+  v.play().catch(() => {});
 }
 function remFit(){
   const wrap = document.querySelector('.pvWrap'), pv = $('#remPv'), r = wrap.getBoundingClientRect(), ar = REM.ar || 16/9;
@@ -752,6 +970,14 @@ function remSendZoom(){ if (REM.conn && REM.conn.open) try { REM.conn.send({ t:'
   $('#remCambia').addEventListener('click', () => { $('#remMain').hidden = true; $('#remCode').hidden = false; remCodeStatus('Inserisci il nuovo codice.'); $('#btnCollega').disabled = REM.digits.length !== 4; });
   mkPresets($('#remPresets'), z => remSet(z));
   $('#remReset').addEventListener('click', () => remSet(1, .5, .5));
+  $('#dClipBtn').addEventListener('click', () => { $('#remClips').hidden = false; remRenderClips(); });
+  $('#rcX').addEventListener('click', () => { $('#remClips').hidden = true; });
+  $('#remClips').addEventListener('click', e => { if (e.target.id === 'remClips') $('#remClips').hidden = true; });
+  $('#rcTutte').addEventListener('click', () => { if (REM.sel.size === REM.clips.length) REM.sel.clear(); else REM.clips.forEach(c => REM.sel.add(c.id)); remRenderClips(); });
+  $('#rcScarica').addEventListener('click', () => { const ids = [...REM.sel]; ids.forEach(id => REM.want.add(id)); REM.sel.clear(); remFetch(ids); });
+  $('#rcSalva').addEventListener('click', () => remSave([...REM.want].filter(id => REM.files.has(id))));
+  $('#rpX').addEventListener('click', () => { const v = $('#rpVideo'); v.pause(); $('#remPlayer').hidden = true; });
+  $('#rpSalva').addEventListener('click', () => remSave([$('#remPlayer').dataset.id]));
   $('#remBtnRec').addEventListener('click', () => { if (REM.conn && REM.conn.open && REM.st) REM.conn.send({ t:'rec', on:!REM.st.rec }); });
 
   // ghiera
